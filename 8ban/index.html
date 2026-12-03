@@ -1300,7 +1300,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="1ff03a63";
+const BUILD="0b9ec9a4";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1819,7 +1819,7 @@ function boot(){
     setTimeout(cloudPull,300);
     setInterval(cloudPull,60000);
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ cloudPull(); if(_queue.length)flushQueue(); } });
-    _autoTimer=setInterval(autoPublishTick,6000);   /* 本地改动自动增量发布到云端（无需口令，任何人可改） */
+    /* 2026-12-03：取消 6 秒自动发布。本机改动一律只存本机，只有点「☁ 发布到云端」才推云端。 */
     setSync("idle");                                /* 状态条初始态 */
     window.addEventListener("online",()=>{ _net=true; flushQueue(); cloudPull(); });
     window.addEventListener("offline",()=>{ _net=false; setSync("fail","当前离线"); });
@@ -1914,6 +1914,8 @@ function renderSyncBar(){
   else if(st==="ok"){ dot="ok"; txt="已同步"+t; }
   else if(st==="conflict"){ dot="conflict"; txt="云端有他人改动"+t; act=true; }
   else if(st==="fail"){ dot="fail"; txt=(SYNC.msg||"同步失败")+(_queue.length?(" · 待发 "+_queue.length):""); act=true; }
+  /* 手动发布制：本机有未发布改动时优先提示（点击给出「发布 / 保留」出路） */
+  if(!act && anyLocalDirty()){ dot="conflict"; txt="本机有改动未发布"; act=true; }
   chip.className="hchip sync-chip"+(act?" act":"");
   chip.innerHTML='<span class="sc-dot '+dot+'"></span>'+txt;
   chip.onclick=act?syncRetry:null;   /* 冲突/失败时可点击重试或拉取最新 */
@@ -1930,7 +1932,48 @@ function syncRetry(){
     cloudPull();
     return;
   }
+  /* 本机有未发布改动：给出明确出路，不默默覆盖也不偷偷发布 */
+  if(anyLocalDirty()){
+    const dirty=cloudAllKeys().filter(it=>localDirty(it.k)).map(it=>it.k);
+    const names={[cloudSeatKey()]:"座位表",[cloudTtKey()]:"课表",[cloudSchedKey()]:"作息"};
+    const label=dirty.map(k=>names[k]||k).join("、");
+    const ok=confirm("本机有未发布的改动："+label+"。\n\n"+
+      "点「确定」= 立即发布到云端（全班同步）\n"+
+      "点「取消」= 保留本机改动，稍后到对应页面发布");
+    if(ok)publishDirty();
+    return;
+  }
   if(_queue.length)flushQueue(); else cloudPull();
+}
+/* 把本机所有未发布的改动一次性发布（状态胶囊「确定」入口；各页面也有独立发布按钮） */
+async function publishDirty(){
+  for(const it of cloudAllKeys()){
+    if(!localDirty(it.k))continue;
+    const val=it.get(); if(val==null)continue;
+    try{ await cloudSet(it.k,val); }
+    catch(e){ pubToast("⚠ 部分内容发布失败，已加入待发队列",false); return; }
+  }
+  pubToast("✅ 已把本机改动发布到云端",true);
+}
+/* 撤销本机未发布改动：拉云端已发布版覆盖本机（不碰云端）。座位/课表/作息各自入口。 */
+async function discardLocal(kind){
+  const isTT=kind==="tt", isZX=kind==="zx";
+  const key=isTT?cloudTtKey():(isZX?cloudSchedKey():cloudSeatKey());
+  if(!key){ toast("云端未启用"); return; }
+  if(!localDirty(key)){ toast("本机没有未发布的改动"); return; }
+  const name=isTT?"课表":(isZX?"作息":"座位表");
+  if(!confirm("放弃本机对"+name+"的未发布改动，恢复为云端已发布版本？（云端不受影响）"))return;
+  pubToast("☁ 正在拉取已发布版…");
+  const v=await cloudGet(key);
+  if(!v){ pubToast("❌ 读取失败，本机改动已保留",false); return; }
+  try{
+    if(isTT){ LSset("g8_tt",v); }
+    else if(isZX){ if(!v.groups)throw new Error("格式异常"); SCHED_WORK=v; LSset("g8_sched",v); }
+    else{ SEAT_WORK=cloneSeat(v); saveSeatToLS(); }
+    _syncMeta(key,v);               /* 基线重置为已发布版，脏标记消失 */
+    HIST_TRIAL=null; renderTrialBar();
+    refresh(); pubToast("↩ 已撤销本机改动，恢复为云端已发布版",true);
+  }catch(e){ pubToast("❌ 撤销失败："+(e&&e.message||e),false); }
 }
 /* 离线/失败队列：恢复网络或手动重试时重发 */
 async function flushQueue(){
@@ -1953,20 +1996,18 @@ function cloudAllKeys(){
   if(zk)arr.push({k:zk,get:()=>SCHED_WORK});
   return arr;
 }
-/* 本地改动自动增量发布：每 6s 检测，仅在哈希变化时联网（避免空转）。任何人改动都会自动同步到云端 */
-async function autoPublishTick(){
-  if(!cloudBase()) return;
-  const keys=cloudAllKeys();
-  for(const it of keys){
-    let val; try{ val=it.get(); }catch(e){ continue; }
-    if(val==null) continue;
-    const h=cloudHash(val);
-    if(_pubHash[it.k]===undefined){ _pubHash[it.k]=h; continue; }   /* 首次以本地为准，不立刻上传 */
-    if(_pubHash[it.k]===h) continue;                               /* 无变化 */
-    try{ await cloudSet(it.k,val,{auto:true}); }
-    catch(e){ /* 失败已入队 / 状态已更新 */ }
-  }
+/* 2026-12-03 手动发布制：本机改动不再自动推云端。
+   _pubHash[key] = 上次与云端一致时的内容哈希（发布成功 / 拉取后登记）。
+   本机当前值与 _pubHash 不一致 =「本机有未发布改动」，用于：①状态胶囊提示 ②拉取时保护不被覆盖。 */
+function localDirty(key){
+  const base=_pubHash[key]; if(base===undefined) return false;   /* 尚无基线（未连过云端）不算脏 */
+  const arr=cloudAllKeys(), it=arr.filter(x=>x.k===key)[0];
+  if(!it) return false;
+  let val; try{ val=it.get(); }catch(e){ return false; }
+  if(val==null) return false;
+  return cloudHash(val)!==base;
 }
+function anyLocalDirty(){ return cloudAllKeys().some(it=>localDirty(it.k)); }
 /* 读取某 key 的云端 JSON（不存在返回 null；任意失败静默回退） */
 async function cloudGet(key){
   const b=cloudBase(); if(!b) return null;
@@ -2122,8 +2163,8 @@ async function openHistory(kind){
   const isTT=HIST_KIND==="tt";
   document.getElementById("histTitle").textContent=isTT?"课表":"座位表";
   document.getElementById("histNote").innerHTML=isTT
-    ? "每次点「☁ 发布到云端」都会生成一个版本，这里只显示最近 5 个。<b>👁 预览</b>可查看那一版的课表内容（只读）；<b>试用此版</b>只改本机、不影响全班，满意后再点「发布同步全班」，不满意可「撤销试用」。"
-    : "每次点「☁ 发布到云端」都会生成一个版本，这里只显示最近 5 个。<b>👁 预览</b>可查看那一版的座位与性别标注（只读）；<b>试用此版</b>只改本机、不影响全班，满意后再点「发布同步全班」，不满意可「撤销试用」。";
+    ? "<b>手动发布制</b>：只有点「☁ 发布到云端」才会同步全班并生成一个版本，本机调整不会自动上传。这里只显示最近 5 个。<b>👁 预览</b>=只读看那版内容；<b>试用此版</b>=只换本机、全班不变，满意点「发布同步全班」，不满意点「撤销试用」。"
+    : "<b>手动发布制</b>：只有点「☁ 发布到云端」才会同步全班并生成一个版本，本机调整不会自动上传。这里只显示最近 5 个。<b>👁 预览</b>=只读看那版座位与性别标注；<b>试用此版</b>=只换本机、全班不变，满意点「发布同步全班」，不满意点「撤销试用」。";
   document.getElementById("histBuiltin").innerHTML=`<button onclick="tryBuiltin()">↺ 试用内置${isTT?"课表":"座位"}初始版（先本机预览，满意再发布）</button>`;
   const list=document.getElementById("histList");
   list.innerHTML='<div class="hist-loading">正在读取发布历史…</div>';
@@ -2260,12 +2301,14 @@ function _syncMeta(key,val){
 async function _doPull(){
   const b=cloudBase(); if(!b) return;
   try{
+    /* 手动发布制：本机有未发布改动的模块跳过拉取覆盖，避免点「试用」后 60s 轮询把试用版冲掉；
+       干净的模块照常拉取。跳过时不登记基线，保持其「未发布」标记。 */
     const sk=cloudSeatKey();
-    if(sk){ const v=await cloudGet(sk); if(v){ SEAT_WORK=v; saveSeatToLS(); _syncMeta(sk,v); if(CUR==="st")refresh(); } }
+    if(sk){ const v=await cloudGet(sk); if(v&&!localDirty(sk)){ SEAT_WORK=v; saveSeatToLS(); _syncMeta(sk,v); if(CUR==="st")refresh(); } }
     const tk=cloudTtKey();
-    if(tk){ const v=await cloudGet(tk); if(v){ LSset("g8_tt",v); _syncMeta(tk,v); if(CUR==="tt")refresh(); } }
+    if(tk){ const v=await cloudGet(tk); if(v&&!localDirty(tk)){ LSset("g8_tt",v); _syncMeta(tk,v); if(CUR==="tt")refresh(); } }
     const zk=cloudSchedKey();
-    if(zk){ const v=await cloudGet(zk); if(v&&v.groups){ SCHED_WORK=v; LSset("g8_sched",v); _syncMeta(zk,v); if(CUR==="zx")refresh(); } }
+    if(zk){ const v=await cloudGet(zk); if(v&&v.groups&&!localDirty(zk)){ SCHED_WORK=v; LSset("g8_sched",v); _syncMeta(zk,v); if(CUR==="zx")refresh(); } }
     setSync("ok");
   }catch(e){ setSync("fail","拉取失败："+(e&&e.message||e)); }
 }
@@ -3926,7 +3969,8 @@ function vSeat(){
     h+=`<button onclick="seatExportPDF()">📄 导出PDF</button>`;
     h+=`<button class="ghost" onclick="openHistory('seat')">🕰 历史版本</button>`;
     if(BZ().length) h+=`<button class="${SEAT_BZ?'bzon':''}" onclick="seatBzToggle()">🏠 住校生${SEAT_BZ?' ✓':''}</button>`;
-    if(cloudBase()) h+=`<button class="cloud" onclick="publishSeat()">☁ 发布到云端</button>`;
+    if(cloudBase()&&localDirty(cloudSeatKey())) h+=`<button class="ghost" onclick="discardLocal('seat')">↩ 撤销调整</button>`;
+    if(cloudBase()) h+=`<button class="cloud" onclick="publishSeat()">☁ 发布到云端${localDirty(cloudSeatKey())?' · 待发布':''}</button>`;
     h+=`</div>`;
     if(editMode) h+=`<div class="seat-hint">手动模式：点选一个座位，再点另一个即可交换（可含空座位）${SEAT_SEL?('（已选 '+seatNameAt(SEAT_SEL)+'）'):''}</div>`;
   }
@@ -5309,9 +5353,10 @@ function vTimetable(){
     <button class="tt-tbtn" onclick="ttCopyDay()">${TT_IC.copy}<span>复制某天</span></button>
     <button class="tt-tbtn" onclick="ttReset()">${TT_IC.reset}<span>清空重排</span></button>
     ${cloudBase()?`<button class="tt-tbtn" onclick="openHistory('tt')">${TT_IC.reset}<span>历史版本</span></button>`:""}
+    ${cloudBase()&&localDirty(cloudTtKey())?`<button class="tt-tbtn" onclick="discardLocal('tt')">${TT_IC.reset}<span>撤销调整</span></button>`:""}
     <button class="tt-tbtn" onclick="exportTimetable()">${TT_IC.exp}<span>导出</span></button>
     <button class="tt-tbtn" onclick="ttExportImage()">${TT_IC.exp}<span>导出图片</span></button>
-    ${cloudBase()?`<button class="tt-tbtn accent" onclick="publishTt()">${TT_IC.cloud}<span>发布云端</span></button>`:""}
+    ${cloudBase()?`<button class="tt-tbtn accent" onclick="publishTt()">${TT_IC.cloud}<span>${localDirty(cloudTtKey())?'发布·待发布':'发布云端'}</span></button>`:""}
   </div>`;
   if(!TT_TIMER){TT_TIMER=setInterval(ttTick,30000);}  /* 进入课表页启动实时定位线（离开即由 go 清理） */
   window.removeEventListener("resize",ttDrawArrows);window.addEventListener("resize",ttDrawArrows);
