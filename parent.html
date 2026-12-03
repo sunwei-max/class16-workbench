@@ -1285,7 +1285,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="4544b059";
+const BUILD="48be32af";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -1685,9 +1685,11 @@ document.addEventListener("pointermove",onPtrMove,{passive:false});
 document.addEventListener("pointerup",onPtrUp,{passive:true});
 document.addEventListener("pointercancel",onPtrUp,{passive:true});
 /* 横滑/拖拽收尾抑制：捕获阶段拦截，防止 pointer 拖拽后合成的 click 误跳学生档案。
-   内联 onclick（如 jumpStu）在目标阶段执行，必须捕获阶段才能拦住。拖拽结束 350ms 内屏蔽一次。 */
+   内联 onclick（如 jumpStu）在目标阶段执行，必须捕获阶段才能拦住。
+   窗口 350→120ms：合成 click 紧跟 touchend（几十毫秒），120ms 足够拦误触；
+   原 350ms 会把横滑后 200ms 内的真实点击也吞掉（考试条横滑后点考试要点两次）。仍只抑制一次。 */
 document.addEventListener("click",e=>{
-  if(window._dragScrollEnd && Date.now()-window._dragScrollEnd<350){
+  if(window._dragScrollEnd && Date.now()-window._dragScrollEnd<120){
     e.stopPropagation(); e.preventDefault(); window._dragScrollEnd=0;
   }
 },true);
@@ -1914,7 +1916,9 @@ function syncRetry(){
       "点「取消」= 保留现状，稍后再处理";
     if((typeof confirm==="function")&&!confirm(tip)) return;
     _queue.length=0; _conflicts.clear();   /* 采用云端为准：清掉待发队列与冲突标记 */
-    cloudPull();
+    /* 用户主动确认「采用云端覆盖本机」：直接强制拉取，不进 cloudPull 并发去重——
+       否则启动时的后台拉取若在途（网络慢），本次确认会被排队吞掉，界面显示已同步但本机没变。 */
+    _doPull(true);
     return;
   }
   /* 本机有未发布改动：给出明确出路，不默默覆盖也不偷偷发布 */
@@ -2177,14 +2181,20 @@ async function restoreHistory(i){
   const no=HIST_ROWS.length-i;
   const isTT=HIST_KIND==="tt", key=isTT?cloudTtKey():cloudSeatKey();
   if(!key){ pubToast("本班无云端配置",false); return; }
-  if(!confirm("确定把全班切换到 V"+no+"（"+histTime(v.ts)+"）？\n当前版本会被覆盖，但历史版本仍保留在列表中。")) return;
+  const dirtyWarn=localDirty(key)?"\n⚠ 你本机有尚未发布的调整，恢复后会被丢弃。":"";
+  if(!confirm("确定把全班切换到 V"+no+"（"+histTime(v.ts)+"）？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
   pubToast("☁ 正在读取并恢复 V"+no+"…");
   let val=await cloudGetAt(key,v.sha);
   if(!val){ pubToast("❌ 读取该版本失败，请重试",false); return; }
   const good=isTT?(val.grid&&val.days&&val.periods):(val.rows&&val.front);
   if(!good){ pubToast("❌ 该版本数据格式异常，未恢复",false); return; }
   if(isTT) val=normalizeHistTt(val);
-  else val=cloneSeat(val);
+  else{
+    val=cloneSeat(val);
+    /* 性别是老师逐人补录的长期属性，不随座位历史版回退而丢失（内置版 restoreBuiltin 同口径） */
+    const gmap=(SEAT_WORK&&SEAT_WORK.gender)?SEAT_WORK.gender:null;
+    if(gmap&&Object.keys(gmap).length) val.gender=Object.assign({},val.gender||{},gmap);
+  }
   try{ await cloudSet(key,val); }
   catch(e){ pubToast("⚠ 恢复失败，云端未改动："+(e&&e.message||e),false); return; }
   applyRestoreVal(isTT,val);
@@ -2195,7 +2205,8 @@ async function restoreHistory(i){
 async function restoreBuiltin(){
   const isTT=HIST_KIND==="tt", key=isTT?cloudTtKey():cloudSeatKey();
   if(!key){ pubToast("本班无云端配置",false); return; }
-  if(!confirm("确定把全班恢复到内置初始"+(isTT?"课表":"座位")+"版？\n当前版本会被覆盖，但历史版本仍保留在列表中。")) return;
+  const dirtyWarn=localDirty(key)?"\n⚠ 你本机有尚未发布的调整，恢复后会被丢弃。":"";
+  if(!confirm("确定把全班恢复到内置初始"+(isTT?"课表":"座位")+"版？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
   let val;
   if(isTT){ val=JSON.parse(JSON.stringify(DATA.meta.tt||ttDefault())); }
   else{
@@ -2245,27 +2256,34 @@ function _syncMeta(key,val){
   _pubHash[key]=cloudHash(val); _conflicts.delete(key);   /* 刚拉取最新，冲突基线刷新，解除该模块冲突标记 */
 }
 /* 启动拉取 + 多端同步：优先云端，失败回退本地缓存/内置种子；定时与聚焦时重拉 */
-async function _doPull(){
+async function _doPull(force){
   const b=cloudBase(); if(!b) return;
   try{
-    /* 手动发布制：本机有未发布改动的模块跳过拉取覆盖，避免点「试用」后 60s 轮询把试用版冲掉；
-       干净的模块照常拉取。跳过时不登记基线，保持其「未发布」标记。 */
+    /* 手动发布制：本机有未发布改动的模块跳过拉取覆盖，避免 60s 轮询把草稿冲掉；
+       干净的模块照常拉取。force=true 仅用于冲突确认后「采用云端为准」——用户已明确同意放弃本机改动。 */
     const sk=cloudSeatKey();
-    if(sk){ const v=await cloudGet(sk); if(v&&!localDirty(sk)){ SEAT_WORK=v; saveSeatToLS(); _syncMeta(sk,v); if(CUR==="st")refresh(); } }
+    if(sk){ const v=await cloudGet(sk); if(v&&(force||!localDirty(sk))){ SEAT_WORK=cloneSeat(v); saveSeatToLS(); _syncMeta(sk,v); if(CUR==="st")refresh(); } }
     const tk=cloudTtKey();
-    if(tk){ const v=await cloudGet(tk); if(v&&!localDirty(tk)){ LSset("g16_tt",v); _syncMeta(tk,v); if(CUR==="tt")refresh(); } }
+    if(tk){ const v=await cloudGet(tk); if(v&&(force||!localDirty(tk))){ LSset("g16_tt",v); _syncMeta(tk,v); if(CUR==="tt")refresh(); } }
     const zk=cloudSchedKey();
-    if(zk){ const v=await cloudGet(zk); if(v&&v.groups&&!localDirty(zk)){ SCHED_WORK=v; LSset("g16_sched",v); _syncMeta(zk,v); if(CUR==="zx")refresh(); } }
+    if(zk){ const v=await cloudGet(zk); if(v&&v.groups&&(force||!localDirty(zk))){ SCHED_WORK=v; LSset("g16_sched",v); _syncMeta(zk,v); if(CUR==="zx")refresh(); } }
     setSync("ok");
   }catch(e){ setSync("fail","拉取失败："+(e&&e.message||e)); }
 }
 /* 拉取合并锁：cloudPull 有启动/定时/可见/联网/重试/冲突取消 6 个触发源，
    叠加时会重复拉取并交错写 _pullSha/SEAT_WORK。在途则复用同一 Promise 去重，
    finally 释放保证异常不常驻；释放时若有待拉取请求则补拉一次（coalesce）。 */
-let _pullPromise=null;
-function cloudPull(){
-  if(_pullPromise) return _pullPromise;
-  _pullPromise=_doPull().finally(()=>{ _pullPromise=null; });
+let _pullPromise=null, _forceQueued=false;
+function cloudPull(force){
+  /* 在途复用：普通拉取合并；强制拉取（用户确认采用云端）不能吞掉——排队等在途结束后补拉。 */
+  if(_pullPromise){
+    if(force) _forceQueued=true;
+    return _pullPromise;
+  }
+  _pullPromise=_doPull(force).finally(()=>{
+    _pullPromise=null;
+    if(_forceQueued){ _forceQueued=false; cloudPull(true); }   /* 补拉强制版，确保脏模块被覆盖 */
+  });
   return _pullPromise;
 }
 /* 作息管理：弹出 JSON 编辑器（结构清晰，班主任可直接改名称/时间后发布） */
@@ -2417,6 +2435,10 @@ function bindDragScroll(el){
   /* --- 触屏：原生 touch 事件，真机必可横滑（iOS/微信 WebView 兜底） --- */
   el.addEventListener("touchstart",e=>{
     if(e.touches.length!==1)return;
+    /* 与 pointerdown 一致：按钮/链接/输入框上的触摸不启动容器拖拽，
+       否则手指在按钮上轻微横漂 >5px 就判横滑并 preventDefault，真实点击被吞。 */
+    const t=e.target;
+    if(t&&t.closest&&t.closest('button,a,input,textarea,select,[contenteditable="true"]'))return;
     start(e.touches[0].clientX,e.touches[0].clientY,e.timeStamp);
   },{passive:true});
   el.addEventListener("touchmove",e=>{
@@ -2504,6 +2526,13 @@ function refresh(){
   const M=document.getElementById("main"), y=window.scrollY;
   const ae=document.activeElement;
   const all=[...M.querySelectorAll("input,textarea,select")], idx=all.indexOf(ae);
+  /* 快照所有输入框的值：很多模块（作业/积分/谈话/抽背/备忘/待办）的草稿只存在 DOM 里，
+     同页按钮（如『部分同学』『全部已交』）触发 refresh 重建 innerHTML 会清空正在输入的内容。
+     仅保焦点/选区不够，必须连 value 一起还原，否则老师以为『手滑没输上』。 */
+  const _valSnap=all.map(el=>{
+    try{ return {v:(el.tagName==="SELECT")?undefined:el.value, si:(el.tagName==="SELECT")?el.selectedIndex:undefined,
+                 c:(el.tagName==="INPUT"&&el.type==="checkbox")?el.checked:undefined}; }catch(e){ return null; }
+  });
   let fk=null,ss=null,se=null;
   if(ae&&M.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){
     fk=ae.id?("#"+ae.id):(idx>=0?("#ix:"+idx):null);
@@ -2521,10 +2550,24 @@ function refresh(){
   if(CUR==="tt")setTimeout(ttDrawNow,60);
   if(CUR==="roll")setTimeout(function(){SYNC_refreshStatus();SYNC_renderLive();},0);
   flushCharts(false); setTimeout(()=>flushCharts(true),18);
+  /* 按 id 优先还原：同 id 的输入框重建后草稿归位；无 id 的按索引兜底（仅当数量未变，避免错位串值）。
+     日期/select 也一并还原，避免『切部分同学』后日期跳回今天、科目重置。 */
+  const after=[...M.querySelectorAll("input,textarea,select")];
+  const byId={}; after.forEach(el=>{ if(el.id) byId[el.id]=el; });
+  all.forEach((el,i)=>{
+    const snap=_valSnap[i]; if(!snap) return;
+    const tgt=el.id?byId[el.id]:(after.length===all.length?after[i]:null);
+    if(!tgt) return;
+    try{
+      if(snap.si!==undefined && tgt.tagName==="SELECT" && snap.si>=0 && snap.si<tgt.options.length) tgt.selectedIndex=snap.si;
+      else if(snap.c!==undefined && tgt.tagName==="INPUT" && tgt.type==="checkbox") tgt.checked=snap.c;
+      else if(snap.v!==undefined && tgt.value!==snap.v) tgt.value=snap.v;
+    }catch(e){}
+  });
   if(fk){
     let el=null;
-    if(fk.indexOf("#ix:")===0){const a2=[...M.querySelectorAll("input,textarea,select")];el=a2[Number(fk.slice(4))]||null;}
-    else el=document.getElementById(fk.slice(1));
+    if(fk.indexOf("#ix:")===0){el=after[Number(fk.slice(4))]||null;}
+    else el=byId[fk.slice(1)]||null;
     if(el){try{el.focus({preventScroll:true});if(ss!=null&&el.setSelectionRange)el.setSelectionRange(ss,se);}catch(e){}}
   }
   /* 桌面端防跳：innerHTML 重建瞬间文档高度会塌陷到视口高，此时 scrollTo 被浏览器钳制到 0，
@@ -2966,8 +3009,10 @@ function profileDiag(s){
   if(s.l!=null)seg.push(`理科第 <b>${s.l}</b> 名`);
   let prog='';
   if(s.p!=null)prog=s.p>0?`较上场 <b class="tag-up">进步 ${s.p} 名</b> 👏`:s.p<0?`较上场 <b class="tag-down">退步 ${-s.p} 名</b>`:`较上场 <b>持平</b>`;
-  const bestTxt=best?`强势 <b style="color:${SCOL[best]}">${best}</b>（班内第${rk(best)}，得分率${rate(best)}%）`:'';
-  const weakTxt=worst&&worst!==best?`薄弱 <b style="color:${SCOL[worst]}">${worst}</b>（班内第${rk(worst)}${((s.w||[]).includes(worst))?'，弱科⚠':''}）`:'';
+  /* 口径说明：最强/最弱按「得分率」排（各科满分不同，绝对分不可比）；弱科角标 s.w 另按班内后1/4名次。
+     两者可能不一致，文案须标清口径，避免老师误以为「薄弱=班内名次最差却没角标」。 */
+  const bestTxt=best?`得分率最高 <b style="color:${SCOL[best]}">${best}</b>（班内第${rk(best)}，${rate(best)}%）`:'';
+  const weakTxt=worst&&worst!==best?`得分率最低 <b style="color:${SCOL[worst]}">${worst}</b>（班内第${rk(worst)}${((s.w||[]).includes(worst))?'，弱科⚠':''}）`:'';
   const edgeMap={y:"已稳达本一，保持优势",u:"本一线上10分临界，重点帮扶",d:"本一线下10分临界，冲刺突破",b:"达本科线",n:"未达本科，需重点关注",x:"暂无成绩数据"};
   return {loc:seg.join(' · '),prog,bestTxt,weakTxt,edge:edgeMap[s.e]||'',best,worst};
 }
