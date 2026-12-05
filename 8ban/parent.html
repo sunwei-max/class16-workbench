@@ -1299,7 +1299,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="576ff9b9";
+const BUILD="e216ff1a";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -4317,7 +4317,7 @@ function rollMonthHTML(){
   return h;
 }
 function exportRollMonth(){
-  const stat=rollMonthStats(),names=stu().map(s=>s.n);
+  const stat=rollMonthStats(),names=roster();
   const rows=[["姓名","请假次数","迟到次数","缺勤次数","合计"]];
   names.forEach(n=>{const x=stat[n];if(x.天>0)rows.push([n,x.请,x.迟,x.缺,x.天]);});
   if(rows.length===1){alert(ROLL_MONTH+" 暂无考勤异常记录可导出");return;}
@@ -4364,7 +4364,7 @@ function vRoll(){
   h+=rollMonthHTML();
   /* ---- 课堂表同步（看板）面板：手动填入同步链接，点名字自动提交同步 ---- */
   const SYNC_URL=LS("g8_sync_url","")||"", SYNC_AUTO=LS("g8_sync_auto","1")!=="0", SYNC_T=LS("g8_sync_t","")||"";
-  const leaveNames=stu().filter(s=>{const st=map[s.n]||"到";return st==="缺"||st==="请";}).map(s=>s.n);
+  const leaveNames=roster().filter(n=>{const st=map[n]||"到";return st==="缺"||st==="请";});
   h+=`<div class="card sync-card" style="margin-top:14px">
     <h3>🔄 课堂表同步（看板）<span class="sync-status" id="syncStatus"><span class="dot"></span><span class="txt">未连接</span></span></h3>
     <div class="note" style="margin-bottom:10px">粘贴电脑端「手机同步填写」的链接（含 <b>?t=</b> 口令）后点「连接」。链接只存本机，<b>连一次之后下次打开页面会自动重连</b>。点名时勾选「自动同步」，点每个名字都会把当前请假名单 / 应到人数推送到看板。</div>
@@ -4447,9 +4447,10 @@ function SYNC_connect(url){if(url==null){var urlEl=document.getElementById("sync
 function SYNC_publish(obj){if(!SYNC_token){SYNC_setStatus("未连接","err");return false;}if(!SYNC_anyReady()){SYNC_setStatus("暂无可用线路","err");return false;}
   var pkt=SYNC_P(obj,true),sent=0;SYNC_conns.forEach(function(cn){if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);sent++;}catch(e){}}});
   return sent>0;}
-function SYNC_rollPayload(){var m=LS("g8_roll",{})[ROLL_DATE]||{};var leave=stu().filter(function(s){var st=m[s.n]||"到";return st==="缺"||st==="请";}).map(function(s){return s.n;});
+function SYNC_rollPayload(){var m=LS("g8_roll",{})[ROLL_DATE]||{};var nm=roster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="缺"||st==="请";});
   var ta=document.getElementById("syncT");var t=ta?ta.value.trim():"";
-  var o={};if(t)o.t=t;o.leave=leave.length?leave.join("、"):" ";o.expected=stu().length;return o;}
+  /* 与点名页同源：应到人数/请假名单都取 roster()，转学生不再被看板漏掉 */
+  var o={};if(t)o.t=t;o.leave=leave.length?leave.join("、"):" ";o.expected=nm.length;return o;}
 function SYNC_submit(){var ta=document.getElementById("syncT");if(ta)LSset("g8_sync_t",ta.value.trim());var ok=SYNC_publish(SYNC_rollPayload());if(ok){SYNC_setStatus("已提交 · 同步中…","ok");toast("✅ 已同步到看板");}else{toast("⚠ 同步失败，请确认已连接");}}
 function SYNC_autoconn(){if(LS("g8_sync_auto","1")==="0"){SYNC_refreshStatus();return;}var urlEl=document.getElementById("syncUrl");var url=urlEl?urlEl.value.trim():"";if(!url)url=LS("g8_sync_url","");if(!url){SYNC_refreshStatus();return;}if(SYNC_conns.length>0){SYNC_refreshStatus();return;}SYNC_connect(url);}
 function SYNC_tap(){if(LS("g8_sync_auto","1")==="0")return;if(!document.getElementById("syncUrl"))return;if(!SYNC_token){if(document.getElementById("syncUrl").value.trim()){SYNC_publishOnReady=true;SYNC_connect();}return;}if(!SYNC_anyReady()){SYNC_publishOnReady=true;return;}
@@ -4479,7 +4480,7 @@ function vHomework(){
     </div>
     <div id="audPicker" style="display:${_partOn?'block':'none'};margin-top:8px">
       <div class="note">点击学生加入 / 移出本作业（蓝色=已选）。也可点「薄弱」：按上方科目自动选该科薄弱生（选「其他」则选重点关注名单）。不选则默认面向全班。</div>
-      <div class="hw-grid" id="audGrid">${stu().map(s=>`<span class="hw-chip ${_selSet.has(s.n)?'aud-on':''}" onclick="hwAudToggle('${s.n}')">${s.n}</span>`).join('')}</div>
+      <div class="hw-grid" id="audGrid">${roster().map(n=>`<span class="hw-chip ${_selSet.has(n)?'aud-on':''}" onclick="hwAudToggle('${n}')">${n}</span>`).join('')}</div>
     </div></div>`;
   h+=`<div class="card"><h3>👆 点击学生做什么</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4605,7 +4606,7 @@ function pubToast(msg, ok){
 function hwPenalty(id){
   const HW=LS("g8_hw",[]);const it=HW.find(x=>x.id===id);if(!it)return;
   const done=new Set(it.done||[]);
-  const undone=stu().map(s=>s.n).filter(n=>!done.has(n));
+  const undone=audList(it).filter(n=>!done.has(n));  /* 与页面显示的「未交N人」同源：只扣面向名单的人，部分同学作业不再误扣全班 */
   if(!undone.length){alert("全部已交，无需扣分");return;}
   const def=it.penalty||-2;
   const pen=parseInt(prompt(`「${it.date} ${it.subject}」未交 ${undone.length} 人。每人扣几分？（负数，如 -2）`,String(def)),10);
@@ -4617,12 +4618,12 @@ function hwPenalty(id){
 }
 /* 导出全部 5 类本地数据为 Excel（多 sheet，人读友好，可直接打印/发给年级） */
 function exportExcel(){
-  const names=stu().map(s=>s.n);
+  const names=roster();
   const HW=LS("g8_hw",[]), PT=LS("g8_pt",[]), ROLL=LS("g8_roll",{}), PY=LS("g8_py",{}), CH=LS("g8_chat",[]), REC=LS("g8_recite",[]);
   const lab2=t=>t==="peiyou"?"培优":"补差";
   const hwRows=[["日期","科目","作业内容","应交","已交","未交","已交名单","未交名单","未交扣分"]];
-  HW.forEach(it=>{const done=new Set(it.done||[]),total=names.length,undone=names.filter(n=>!done.has(n));
-    hwRows.push([it.date,it.subject,it.content||"",total,done.size,total-done.size,names.filter(n=>done.has(n)).join("、"),undone.join("、"),it.penalty||""]);});
+  HW.forEach(it=>{const aud=audList(it),done=new Set(it.done||[]),total=aud.length,undone=aud.filter(n=>!done.has(n));
+    hwRows.push([it.date,it.subject,it.content||"",total,aud.filter(n=>done.has(n)).length,undone.length,aud.filter(n=>done.has(n)).join("、"),undone.join("、"),it.penalty||""]);});
   const ptRows=[["姓名","分值(+/-)","事由","来源"]];
   PT.forEach(e=>ptRows.push([e.name,e.delta,e.reason||"",SRC[e.source]||e.source]));
   const bal={};names.forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});
@@ -4643,7 +4644,7 @@ function exportExcel(){
   const discRows=[["日期","姓名","类型","处理","描述"]];
   LS("g8_disc",[]).forEach(d=>discRows.push([d.date,d.name,d.type,d.deal||"",d.desc||""]));
   const recRows=[["日期","科目","抽背内容","应交","已背","未背","已背名单","未背名单"]];
-  REC.forEach(it=>{const done=new Set(it.done||[]);recRows.push([it.date,it.subject,it.content||"",names.length,done.size,names.length-done.size,names.filter(n=>done.has(n)).join("、"),names.filter(n=>!done.has(n)).join("、")]);});
+  REC.forEach(it=>{const aud=recAudList(it),done=new Set(it.done||[]),undone=aud.filter(n=>!done.has(n));recRows.push([it.date,it.subject,it.content||"",aud.length,aud.filter(n=>done.has(n)).length,undone.length,aud.filter(n=>done.has(n)).join("、"),undone.join("、")]);});
   const fT=t=>{if(!t)return"";const d=new Date(t),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
   const memoRows=[["时间","内容"]]; LS("g8_memo",[]).forEach(m=>memoRows.push([fT(m.time),m.text||""]));
   const todoRows=[["内容","状态"]]; LS("g8_todo",[]).forEach(t=>todoRows.push([t.text||"",t.done?"已完成":"未完成"]));
@@ -4863,10 +4864,10 @@ function resetImported(){
 /* ---------- 积分 ---------- */
 function vPoints(){
   let PT=LS("g8_pt",[]);
-  const bal={};stu().forEach(s=>bal[s.n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});
+  const bal={};roster().forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});
   const board=Object.entries(bal).sort((a,b)=>b[1]-a[1]);
   let h=`<div class="card"><h3>💯 班级积分</h3>    <div class="toolbar">
-      <select class="sel" id="ptName">${stu().map(s=>`<option>${s.n}</option>`).join("")}</select>
+      <select class="sel" id="ptName">${roster().map(n=>`<option>${n}</option>`).join("")}</select>
       <input class="sel" id="ptDelta" type="number" placeholder="分值(+/-)" style="max-width:90px">
       <input class="sel" id="ptReason" placeholder="事由，如：作业优秀" style="max-width:120px">
       <button class="sel" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:700;cursor:pointer" onclick="ptAdd()">+ 记录</button>
@@ -4948,7 +4949,7 @@ function chatFill(name){const el=document.getElementById("chatName");if(el){el.v
 
 function vChat(){
   const CH=LS("g8_chat",[]);
-  const names=stu().map(s=>s.n);
+  const names=roster();
   let h=chatRecHTML();
   h+=`<div class="card"><h3>💬 谈心谈话记录</h3>    <div class="toolbar">
       <input class="sel" type="date" id="chatDate" value="${todayStr()}">
@@ -4991,7 +4992,7 @@ function chatAdd(){
   const text=(document.getElementById("chatText").value||"").trim();
   const follow=document.getElementById("chatFollow").checked;
   if(!name){alert("请填写学生姓名");return;}
-  if(!byN(name)){alert("未找到该学生："+name);return;}
+  if(!roster().includes(name)){alert("未找到该学生："+name);return;}
   if(!text){alert("请填写谈话内容");return;}
   const CH=LS("g8_chat",[]);CH.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,text,follow});LSset("g8_chat",CH);toast("💬 已记录");refresh();
 }
@@ -5000,7 +5001,7 @@ function chatDel(id){if(!confirm("删除该条谈话记录？"))return;LSset("g8
 /* ---------- 违纪记录（班级内部台账，家长版不可见；存 g8_disc） ---------- */
 function vDiscipline(){
   const D=LS("g8_disc",[]);
-  const names=stu().map(s=>s.n);
+  const names=roster();
   let h=`<div class="card"><h3>⚠️ 违纪记录登记</h3>
     <div class="toolbar">
       <input class="sel" type="date" id="discDate" value="${todayStr()}">
@@ -5040,7 +5041,7 @@ function discAdd(){
   const deal=document.getElementById("discDeal").value;
   const desc=(document.getElementById("discDesc").value||"").trim();
   if(!name){alert("请填写学生姓名");return;}
-  if(!byN(name)){alert("未找到该学生："+name);return;}
+  if(!roster().includes(name)){alert("未找到该学生："+name);return;}
   const D=LS("g8_disc",[]);D.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,deal,desc});LSset("g8_disc",D);toast("⚠️ 违纪记录已登记");refresh();
 }
 function discDel(id){if(!confirm("删除该条违纪记录？"))return;LSset("g8_disc",LS("g8_disc",[]).filter(c=>c.id!==id));refresh();}
@@ -5065,7 +5066,7 @@ function vRecite(){
     </div>
     <div id="recAudPicker" style="display:${_partOn||_weakOn?'block':'none'};margin-top:8px">
       <div class="note">点击学生加入 / 移出本次抽背（蓝色=已选）。也可点「薄弱」：按上方科目自动选该科薄弱生（选「其他」则选重点关注名单）。不选则默认面向全班。</div>
-      <div class="hw-grid" id="recAudGrid">${stu().map(s=>`<span class="hw-chip ${_selSet.has(s.n)?'aud-on':''}" onclick="recAudToggle('${s.n}')">${s.n}</span>`).join('')}</div>
+      <div class="hw-grid" id="recAudGrid">${roster().map(n=>`<span class="hw-chip ${_selSet.has(n)?'aud-on':''}" onclick="recAudToggle('${n}')">${n}</span>`).join('')}</div>
     </div></div>`;
   if(!REC.length) h+=`<div class="empty">暂无抽背任务，先添加一条。</div>`;
   REC.slice().reverse().forEach(it=>{
@@ -5088,14 +5089,14 @@ function vRecite(){
     h+=`</div></div>`;
   });
   if(REC.length){
-    const stat=stu().map(s=>{let j=0;REC.forEach(it=>(it.done||[]).includes(s.n)&&j++);return {n:s.n,j};}).sort((a,b)=>b.j-a.j);
+    const stat=roster().map(n=>{let j=0;REC.forEach(it=>(it.done||[]).includes(n)&&j++);return {n,j};}).sort((a,b)=>b.j-a.j);
     h+=`<div class="card"><h3>📊 学生抽背统计（共 ${REC.length} 次）</h3><div style="overflow-x:auto"><table><tr><th>姓名</th><th>已背</th><th>未背</th><th>通过率</th></tr>`;
     stat.forEach(x=>{const rate=Math.round(x.j/REC.length*100);h+=`<tr><td><b>${x.n}</b></td><td style="color:var(--ok)">${x.j}</td><td style="color:${x.j<REC.length?'var(--red)':'var(--mut)'}">${REC.length-x.j}</td><td>${rate}%</td></tr>`;});
     h+=`</table></div></div>`;
   }
   return h;
 }
-function recAudList(it){return (it.audience&&it.audience.length)?it.audience:stu().map(s=>s.n);}
+function recAudList(it){return (it.audience&&it.audience.length)?it.audience:roster();}
 function recAudMode(m){
   REC_AUD_WEAK=false;
   const all=document.getElementById('recAudAll'),part=document.getElementById('recAudPart'),wk=document.getElementById('recAudWeak'),pk=document.getElementById('recAudPicker');
@@ -5123,7 +5124,7 @@ function recAudToggle(n){REC_AUD=REC_AUD||[];const i=REC_AUD.indexOf(n);if(i>=0)
 function renderRecAudGrid(){
   const b=document.getElementById('recAudGrid');if(!b)return;
   const sel=new Set(REC_AUD||[]);
-  b.innerHTML=stu().map(s=>`<span class="hw-chip ${sel.has(s.n)?'aud-on':''}" onclick="recAudToggle('${s.n}')">${s.n}</span>`).join('');
+  b.innerHTML=roster().map(n=>`<span class="hw-chip ${sel.has(n)?'aud-on':''}" onclick="recAudToggle('${n}')">${n}</span>`).join('');
   const c=document.getElementById('recAudCnt');if(c)c.textContent=(REC_AUD&&REC_AUD.length)?('已选 '+REC_AUD.length+' 人'):'';
 }
 function recExport(id){
