@@ -1298,7 +1298,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="66627a37";
+const BUILD="c2e1b31e";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -2995,7 +2995,7 @@ function scRows(){
   const cmp={r:(a,b)=>(a.r??9e4)-(b.r??9e4),z:(a,b)=>(b.z??-1)-(a.z??-1),l:(a,b)=>(a.l??9e4)-(b.l??9e4),p:(a,b)=>(b.p??-999)-(a.p??-999)};
   list=list.slice().sort(cmp[SC.sort]);
   const subs=SUBJ_SCORED;
-  return list.map((s,i)=>`<tr class="rowc" onclick="scDetail('${s.n}')"><td class="num">${i+1}</td><td><b>${s.n}</b>${s.m?' <span title="目标生">⭐</span>':""}</td><td class="num"><b>${s.z??"—"}</b></td><td class="num">${s.r??"—"}</td><td class="num">${s.l??"—"}</td>${subs.map(sub=>scSubCell(s,sub)).join("")}<td>${badge(s.e)}</td><td class="num">${progTag(s.p)}</td></tr>`).join("");
+  return list.map((s,i)=>`<tr class="rowc" onclick="scDetail('${s.n}')"><td class="num">${i+1}</td><td><b>${s.n}</b>${tgtStar(s.n)}</td><td class="num"><b>${s.z??"—"}</b></td><td class="num">${s.r??"—"}</td><td class="num">${s.l??"—"}</td>${subs.map(sub=>scSubCell(s,sub)).join("")}<td>${badge(s.e)}</td><td class="num">${progTag(s.p)}</td></tr>`).join("");
 }
 function scApply(){
   const tb=document.getElementById("scTbody");
@@ -3279,6 +3279,10 @@ function tgtWork(){
   return Object.keys(map).map(n=>map[n]).sort((a,b)=>((a.rank||99999)-(b.rank||99999)));
 }
 function tgtOf(n){ return tgtWork().find(x=>x.n===n)||null; }
+/* 本一目标生名字后的黄色五角星⭐：历史版本靠考试数据里的 s.m 字段标记，接入年级新名单后
+   buildExamFromRows 写死 x.m=0 导致星星全部消失。改为动态读目标生名单，本机增减也实时同步。 */
+const TGT_STAR=' <span title="本一目标生">⭐</span>';
+function tgtStar(n){ const t=tgtOf(n); return (t&&t.yi)?TGT_STAR:""; }
 function tgtSet(n,yi,ben){
   const all=LS(TGT_KEY,{}), ov=all.ov||{}; ov[n]={yi:!!yi,ben:!!ben}; all.ov=ov;
   LSset(TGT_KEY,all); refresh(); toast(`✅ ${n} 已更新目标生标记`);
@@ -3310,7 +3314,7 @@ function vTargets(){
   const tbl=(list,type)=>{
     if(!list.length)return `<div class="empty">暂无${type}目标生</div>`;
     return `<div style="overflow-x:auto"><table class="tt"><thead><tr><th>姓名</th><th>综合均分</th><th>综合排名</th><th>操作</th></tr></thead><tbody>`+
-      list.map(x=>`<tr><td><b>${x.n}</b>${x.ov?' <span style="color:#7c3aed;font-size:10px">手动</span>':""}</td>
+      list.map(x=>`<tr><td><b>${x.n}</b>${tgtStar(x.n)}${x.ov?' <span style="color:#7c3aed;font-size:10px">手动</span>':""}</td>
         <td>${x.avg!=null?x.avg:"—"}</td><td>${x.rank!=null?x.rank:"—"}</td>
         <td style="white-space:nowrap">${type==="本一"?`<button class="sel" onclick="tgtSet('${x.n}',false,true)">降为本科</button>`:`<button class="sel" onclick="tgtSet('${x.n}',true,true)">升为本一</button>`}
         <button class="sel" onclick="tgtSet('${x.n}',false,false)">移除</button></td></tr>`).join("")+
@@ -3510,7 +3514,7 @@ function pyCard(x){
   const logTxt=log.length?log.slice().reverse().slice(0,4).map(e=>{const k=pySubOf(e);return `<span class="lg sub" style="background:${pySubColor(k)}">${(e.t||"").slice(5)} ${pySubShort(k)}·${lab(e.type)}</span>`;}).join("")+(log.length>4?`<span class="lg">…共${log.length}次</span>`:""):'<span style="color:#b6c0cf">暂无记录，点"＋"即记一次</span>';
   return `<div class="py-card">
     <div class="py-h">
-      <div class="py-name" onclick="jumpStu('${x.n}')">${x.n}${x.m?' <span title="目标生">⭐</span>':""} ${weakIco(x.w,x.wx)}</div>
+      <div class="py-name" onclick="jumpStu('${x.n}')">${x.n}${tgtStar(x.n)} ${weakIco(x.w,x.wx)}</div>
       <div class="py-st" style="background:${eC(x.e)}">${EDGE[x.e]}</div>
     </div>
     <div class="py-weak">${focus}薄弱科：${weakTxt}</div>
