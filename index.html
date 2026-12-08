@@ -1298,7 +1298,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="5fb1f5fc";
+const BUILD="02939297";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1533,6 +1533,13 @@ function todayStr(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${
 function download(name,text){const b=new Blob([text],{type:"application/json"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
 function esc(s){return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function seatedSet(){const st=seatData(),set=new Set();st.rows.forEach(r=>r.slice(1).forEach(n=>{if(n&&n!=="空座")set.add(n);}));st.front.forEach(n=>set.add(n));return set;}
+/* 点名应到名单：只按座位表实际在座的人计，空座位不计入总人数。
+   与 roster() 的区别：roster()=座位∪全部考试名单，会把「座位已空但仍在历史成绩名单」的人算进来（16班空5座→显示62人，实际在座60）；
+   rollRoster() 含在座但不在考试名单的转学生（seatedSet 已保证），故排除空座人后人数=实际在座数。
+   座位已空的人仍在下方「未排座位名单」显示、可点名，但不计入应到总数与出勤率。 */
+function rollRoster(){const st=seatData(),out=[],seen=new Set();
+  const add=n=>{if(n&&n!=="空座"&&!seen.has(n)){seen.add(n);out.push(n);}};
+  st.rows.forEach(r=>r.slice(1).forEach(add)); st.front.forEach(add); return out;}
 function kpi(v,l,d){return `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${d||""}</div>`;}
 
 /* ---------- 零依赖 Excel(.xlsx) 生成器：store-zip + OOXML inlineStr（无需任何外部库，离线可用） ---------- */
@@ -4385,7 +4392,7 @@ const DISC_DEALS=["口头提醒","书面检讨","通报批评","联系家长","�
 /* 点名页 · 请假月度统计：按 ROLL_MONTH 汇总每人 请/缺/迟 次数（数据来自 g16_roll） */
 function rollMonthStats(){
   const ROLL=LS("g16_roll",{});
-  const names=roster();
+  const names=rollRoster();  /* 空座位不计入考勤统计 */
   const stat={};names.forEach(n=>stat[n]={请:0,缺:0,迟:0,天:0});
   Object.keys(ROLL).forEach(d=>{
     if(d.slice(0,7)!==ROLL_MONTH)return;
@@ -4395,7 +4402,7 @@ function rollMonthStats(){
   return stat;
 }
 function rollMonthHTML(){
-  const stat=rollMonthStats(),names=roster();
+  const stat=rollMonthStats(),names=rollRoster();
   const rows=names.map(n=>({n,...stat[n]})).filter(x=>x.天>0).sort((a,b)=>b.天-a.天);
   const tot=rows.reduce((o,x)=>({请:o.请+x.请,缺:o.缺+x.缺,迟:o.迟+x.迟}),{请:0,缺:0,迟:0});
   // 月份可选项（从现有数据里出现的月份 + 当前月）
@@ -4423,7 +4430,7 @@ function rollMonthHTML(){
   return h;
 }
 function exportRollMonth(){
-  const stat=rollMonthStats(),names=roster();
+  const stat=rollMonthStats(),names=rollRoster();
   const rows=[["姓名","请假次数","迟到次数","缺勤次数","合计"]];
   names.forEach(n=>{const x=stat[n];if(x.天>0)rows.push([n,x.请,x.迟,x.缺,x.天]);});
   if(rows.length===1){alert(ROLL_MONTH+" 暂无考勤异常记录可导出");return;}
@@ -4432,7 +4439,9 @@ function exportRollMonth(){
 }
 function vRoll(){
   const ROLL=LS("g16_roll",{});const map=ROLL[ROLL_DATE]||{};
-  const rosterN=roster();const seated=seatedSet();const unseated=rosterN.filter(n=>!seated.has(n));
+  const rosterN=rollRoster();const seated=seatedSet();
+  /* 空座位不计入总人数：座位已空但仍在成绩名单的人只在下方「未排座位名单」可点，不进应到统计 */
+  const unseated=roster().filter(n=>!seated.has(n));
   let cnt={到:0,迟:0,缺:0,请:0};rosterN.forEach(n=>{const stt=map[n]||"到";cnt[stt]++;});
   const total=rosterN.length, present=cnt.到+cnt.迟;
   const rate=total?Math.round(present/total*100):0;
@@ -4464,13 +4473,13 @@ function vRoll(){
   h+=`<div class="podium-span">讲 台</div>`;
   h+=fr(st.front[1]);
   h+=`</div></div>`;
-  if(unseated.length){h+=`<div class="sec-title">未排座位名单（${unseated.length}人）</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;unseated.forEach(n=>{const stt=map[n]||"到";h+=`<span class="chip" style="background:${ST[stt].c};border:2px solid ${stt==="到"?"#c8e6c9":"#888"};color:${ST[stt].t};cursor:pointer" onclick="rollTap('${n}')">${n} ${ST[stt].s}</span>`;});h+=`</div>`;}
+  if(unseated.length){h+=`<div class="sec-title">座位已空 / 未排座（${unseated.length}人 · 不计入上方应到人数）</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;unseated.forEach(n=>{const stt=map[n]||"到";h+=`<span class="chip" style="background:${ST[stt].c};border:2px solid ${stt==="到"?"#c8e6c9":"#888"};color:${ST[stt].t};cursor:pointer" onclick="rollTap('${n}')">${n} ${ST[stt].s}</span>`;});h+=`</div><div class="note" style="margin-top:4px">这些同学当前座位为空，仍可点名记录，但不计入应到总数与出勤率。</div>`;}
   h+=`<div class="toolbar" style="margin-top:10px"><button class="act-btn" onclick="exportRoll()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出Excel</span></button></div>`;
   /* ---- 请假 / 考勤月度统计（整体，不点名；按 g16_roll 汇总） ---- */
   h+=rollMonthHTML();
   /* ---- 课堂表同步（看板）面板：手动填入同步链接，点名字自动提交同步 ---- */
   const SYNC_URL=LS("g16_sync_url","")||"", SYNC_AUTO=LS("g16_sync_auto","1")!=="0", SYNC_T=LS("g16_sync_t","")||"";
-  const leaveNames=roster().filter(n=>{const st=map[n]||"到";return st==="缺"||st==="请";});
+  const leaveNames=rollRoster().filter(n=>{const st=map[n]||"到";return st==="缺"||st==="请";});
   h+=`<div class="card sync-card" style="margin-top:14px">
     <h3>🔄 课堂表同步（看板）<span class="sync-status" id="syncStatus"><span class="dot"></span><span class="txt">未连接</span></span></h3>
     <div class="note" style="margin-bottom:10px">粘贴电脑端「手机同步填写」的链接（含 <b>?t=</b> 口令）后点「连接」。链接只存本机，<b>连一次之后下次打开页面会自动重连</b>。点名时勾选「自动同步」，点每个名字都会把当前请假名单 / 应到人数推送到看板。</div>
@@ -4553,9 +4562,9 @@ function SYNC_connect(url){if(url==null){var urlEl=document.getElementById("sync
 function SYNC_publish(obj){if(!SYNC_token){SYNC_setStatus("未连接","err");return false;}if(!SYNC_anyReady()){SYNC_setStatus("暂无可用线路","err");return false;}
   var pkt=SYNC_P(obj,true),sent=0;SYNC_conns.forEach(function(cn){if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);sent++;}catch(e){}}});
   return sent>0;}
-function SYNC_rollPayload(){var m=LS("g16_roll",{})[ROLL_DATE]||{};var nm=roster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="缺"||st==="请";});
+function SYNC_rollPayload(){var m=LS("g16_roll",{})[ROLL_DATE]||{};var nm=rollRoster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="缺"||st==="请";});
   var ta=document.getElementById("syncT");var t=ta?ta.value.trim():"";
-  /* 与点名页同源：应到人数/请假名单都取 roster()，转学生不再被看板漏掉 */
+  /* 与点名页同源：应到人数/请假名单都取 rollRoster()（实际在座，空座不计数；含在座转学生） */
   var o={};if(t)o.t=t;o.leave=leave.length?leave.join("、"):" ";o.expected=nm.length;return o;}
 function SYNC_submit(){var ta=document.getElementById("syncT");if(ta)LSset("g16_sync_t",ta.value.trim());var ok=SYNC_publish(SYNC_rollPayload());if(ok){SYNC_setStatus("已提交 · 同步中…","ok");toast("✅ 已同步到看板");}else{toast("⚠ 同步失败，请确认已连接");}}
 function SYNC_autoconn(){if(LS("g16_sync_auto","1")==="0"){SYNC_refreshStatus();return;}var urlEl=document.getElementById("syncUrl");var url=urlEl?urlEl.value.trim():"";if(!url)url=LS("g16_sync_url","");if(!url){SYNC_refreshStatus();return;}if(SYNC_conns.length>0){SYNC_refreshStatus();return;}SYNC_connect(url);}
@@ -4763,7 +4772,7 @@ function exportExcel(){
   toast("📊 Excel 已导出（12 个工作表）");
 }
 /* ---------- 各模块「只导出自己」的导出函数（替代整备式 exportExcel） ---------- */
-function exportRoll(){const names=roster(),ROLL=LS("g16_roll",{});const rows=[["日期","姓名","状态"]];Object.keys(ROLL).sort().forEach(d=>{const m=ROLL[d];names.forEach(n=>{if(m[n])rows.push([d,n,ST[m[n]]?ST[m[n]].s:m[n]]);});});xlsxDownload(`点名记录_${todayStr()}.xlsx`,[{name:"点名记录",rows}]);toast("📊 点名记录已导出");}
+function exportRoll(){const names=rollRoster(),ROLL=LS("g16_roll",{});const rows=[["日期","姓名","状态"]];Object.keys(ROLL).sort().forEach(d=>{const m=ROLL[d];names.forEach(n=>{if(m[n])rows.push([d,n,ST[m[n]]?ST[m[n]].s:m[n]]);});});xlsxDownload(`点名记录_${todayStr()}.xlsx`,[{name:"点名记录",rows}]);toast("📊 点名记录已导出");}
 function exportPoints(){const names=roster(),PT=LS("g16_pt",[]);const ptRows=[["姓名","分值(+/-)","事由","来源"]];PT.forEach(e=>ptRows.push([e.name,e.delta,e.reason||"",SRC[e.source]||e.source]));const bal={};names.forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});const ptSum=[["姓名","当前积分"]];Object.entries(bal).sort((a,b)=>b[1]-a[1]).forEach(([n,v])=>ptSum.push([n,v]));xlsxDownload(`积分记录_${todayStr()}.xlsx`,[{name:"积分明细",rows:ptRows},{name:"积分汇总",rows:ptSum}]);toast("📊 积分记录已导出");}
 function exportChat(){const CH=LS("g16_chat",[]);const rows=[["日期","姓名","类型","内容","是否需回访"]];CH.forEach(c=>rows.push([c.date,c.name,c.type,c.text||"",c.follow?"是":""]));xlsxDownload(`谈心记录_${todayStr()}.xlsx`,[{name:"谈心记录",rows}]);toast("📊 谈心记录已导出");}function exportMemo(){const fT=t=>{if(!t)return"";const d=new Date(t),p=n=>String(n).padStart(2,"0");return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};const rows=[["时间","内容"]];LS("g16_memo",[]).forEach(m=>rows.push([fT(m.time),m.text||""]));xlsxDownload(`备忘录_${todayStr()}.xlsx`,[{name:"备忘录",rows}]);toast("📊 备忘录已导出");}
 function exportTodo(){const rows=[["内容","优先级","状态"]];LS("g16_todo",[]).forEach(t=>rows.push([t.text||"",PRI_LBL[t.pri||'mid'],t.done?"已完成":"未完成"]));xlsxDownload(`待办_${todayStr()}.xlsx`,[{name:"待办",rows}]);toast("📊 待办已导出");}
