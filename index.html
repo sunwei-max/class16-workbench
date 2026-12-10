@@ -397,7 +397,8 @@ body.ready #skeleton{opacity:0;pointer-events:none;visibility:hidden}
 .chat-item:active{background:#f7f9ff}
 .chat-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
 .chat-date{margin-left:auto;color:#94a3b8;font-size:11.5px;white-space:nowrap}
-.chat-text{font-size:13.5px;line-height:1.65;margin-top:6px;color:#334155;white-space:pre-wrap;word-break:break-word}
+.chat-text{font-size:14px;line-height:1.75;margin-top:7px;color:#334155;white-space:pre-wrap;word-break:break-word}
+.chat-input{min-height:150px;line-height:1.75;resize:vertical;overflow:hidden;transition:min-height .18s var(--ease)}
 .chat-del{margin-left:6px;color:#cdd5e0;font-size:13px;cursor:pointer;padding:2px 6px;border-radius:6px;transition:.15s var(--ease);flex:0 0 auto}
 @media(hover:hover){.chat-del:hover{background:#fee2e2;color:#ef5350}}
 /* 快捷入口 */
@@ -618,6 +619,11 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rec-tag.edge{background:#ffedd5;color:#c2410c}
 .rec-tag.weak{background:#ede9fe;color:#6d28d9}
 .rec-tag.wave{background:#e0f2fe;color:#0369a1}
+.rec-tag.hw{background:#fef3c7;color:#92400e}
+.rec-tag.roll{background:#fce7f3;color:#9d174d}
+.rec-tag.disc{background:#fee2e2;color:#b91c1c}
+.rec-tag.rec{background:#dcfce7;color:#166534}
+.rec-tag.py{background:#ede9fe;color:#5b21b6}
 .rec-btn{flex:0 0 auto;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));border:none;border-radius:10px;padding:8px 12px;cursor:pointer;transition:.15s var(--ease)}
 .rec-btn:active{transform:scale(.95)}
 /* ============ 设计升级：图表 / 趋势 / 质感 ============ */
@@ -1298,7 +1304,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="8efc4e90";
+const BUILD="9f0e4d4e";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -5024,6 +5030,11 @@ function ptDel(id){LSset("g16_pt",LS("g16_pt",[]).filter(e=>e.id!==id));refresh(
 const CHAT_TYPES=["学习习惯","心理疏导","家校沟通","违纪教育","目标激励","其他"];
 let CHAT_VIEW='head';      // head=班主任(综合) | sub=任课(选科)
 let CHAT_SUB='物理';
+let CHAT_ROLL=0;           // 「换一版话术」计数：同一学生可手动换说法，不写入记录
+/* 话术多样化：姓名+视角+考试场+已谈次数+手动换版数 做稳定散列，
+   不同学生自然落到不同句式；同一人每次打开仍是同一版，不会乱跳。 */
+function chatSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function chatPick(arr,seed,idx){return arr[(seed+(idx||0))%arr.length];}
 function std(arr){if(arr.length<2)return 0;const m=arr.reduce((a,b)=>a+b,0)/arr.length;return Math.sqrt(arr.reduce((a,b)=>a+(b-m)*(b-m),0)/arr.length);}
 function chatRecommend(){
   if(!DATA||!DATA.exams||!EXAMS||!EXAMS().length) return {rows:[],err:"暂无成绩数据"};
@@ -5032,6 +5043,12 @@ function chatRecommend(){
   const rows=[];
   stu().forEach(s=>{
     const name=s.n;let score=0;const tags=[];
+    const sig=chatLocalSignals(name);
+    if(sig.hwMiss>=2){score+=Math.min(30,sig.hwMiss*5);tags.push(["作业未交"+sig.hwMiss+"次","hw"]);}
+    if(sig.rollLate+sig.rollAbsent>=2){score+=Math.min(30,(sig.rollLate+sig.rollAbsent)*6);tags.push(["考勤异常"+(sig.rollLate+sig.rollAbsent)+"次","roll"]);}
+    if(sig.disc){score+=Math.min(30,sig.disc*10);tags.push(["违纪"+sig.disc+"次","disc"]);}
+    if(sig.recMiss>=2){score+=Math.min(24,sig.recMiss*5);tags.push(["抽背未过"+sig.recMiss+"次","rec"]);}
+    if(!sig.chatCnt&&score>0)score+=4;
     if(CHAT_VIEW==='sub'){
       const sub=CHAT_SUB,v=s.s&&s.s[sub];if(v==null)return;
       const rate=v/FULL[sub],rm=rankMap(CUR_EXAM,sub),rr=rm[name],vN=Object.keys(rm).length||N;
@@ -5040,7 +5057,7 @@ function chatRecommend(){
       const rates=examStuRate(name,sub).filter(x=>x!=null);if(rates.length>=2){const sd=std(rates);if(sd>=8){score+=Math.min(35,sd);tags.push(["波动 ±"+Math.round(sd)+"%","wave"]);}}
       if(rate<0.6){score+=(rate<0.45?65:40);tags.push([sub+"仅"+(rate*100).toFixed(0)+"%","weak"]);}
       if(rr!=null&&rr>Math.round(vN*0.66)){score+=45;tags.push([sub+"后段 "+rr+"名","edge"]);}
-      rows.push({name,score,tags,talk:recCnt(name),mate:sub+" "+(rate*100).toFixed(0)+"%"+(rr?(" · 第"+rr+"名"):"")});
+      rows.push({name,score,tags,talk:recCnt(name),sig,mate:sub+" "+(rate*100).toFixed(0)+"%"+(rr?(" · 第"+rr+"名"):"")});
     }else{
       const z=s.z,r=s.r;
       /* 名次数字越小越好：cur>prev 才是退步。d=cur-prev(正=退步)，与 s.p=prev-cur(正=进步) 相反 */
@@ -5049,7 +5066,7 @@ function chatRecommend(){
       if(r!=null&&r>Math.round(N*0.66)){score+=(r>N*0.83?70:45);tags.push(["后段 "+r+"/"+N+"名","edge"]);}
       const weak=SUBJ_SCORED.map(sb=>({sub:sb,v:s.s?.[sb]})).filter(o=>o.v!=null).sort((a,b)=>(a.v/FULL[a.sub])-(b.v/FULL[b.sub]));
       if(weak.length){const w0=weak[0],rt=w0.v/FULL[w0.sub];if(rt<0.6){score+=(rt<0.45?60:40);tags.push(["弱科 "+w0.sub+" "+(rt*100).toFixed(0)+"%","weak"]);}}
-      rows.push({name,score,tags,talk:recCnt(name),mate:(r?("第"+r+"名"):"")+(z!=null?(" · 综合"+z):"")});
+      rows.push({name,score,tags,talk:recCnt(name),sig,mate:(r?("第"+r+"名"):"")+(z!=null?(" · 综合"+z):"")});
     }
   });
   const flt=rows.filter(x=>x.score>=5).sort((a,b)=>b.score-a.score);
@@ -5061,76 +5078,355 @@ function chatRecHTML(){
   const seg=`<div class="rec-seg"><button class="rs ${CHAT_VIEW==='head'?'on':''}" onclick="chatView('head')">👔 班主任</button><button class="rs ${CHAT_VIEW==='sub'?'on':''}" onclick="chatView('sub')">📚 任课老师</button></div>`;
   const subBar=CHAT_VIEW==='sub'?`<div class="rec-subs">${SUBJ_SCORED.map(sb=>`<span class="rsb ${CHAT_SUB===sb?'on':''}" onclick="chatSub('${sb}')">${sb}</span>`).join('')}</div>`:'';
   const body=!rec.rows.length?`<div class="empty">当前成绩信号下暂无显著预警 ✅</div>`:`<div class="rec-list">`+rec.rows.map(x=>`<div class="rec-row"><div class="rec-main" onclick="jumpStu('${esc(x.name)}')"><div class="rec-h"><b>${esc(x.name)}</b><span class="rec-mate">${esc(x.mate)}</span>${x.talk?`<span class="rec-talked">已谈${x.talk}次</span>`:''}</div><div class="rec-tags">${x.tags.map(t=>`<span class="rec-tag ${t[1]}">${esc(t[0])}</span>`).join('')}</div></div><button class="rec-btn" onclick="chatFill('${esc(x.name)}')">💬 谈(填稿)</button></div>`).join('')+`</div>`;
-  return `<div class="card rec-card"><h3>🎯 成绩预警 · 待谈推荐</h3><div class="note">依成绩信号（退步 / 临界 / 偏科 / 波动）自动排序 · 取最需关注 ${rec.rows.length} 人 · 点「谈(填稿)」自动生成谈话稿并填入下方 · 改完点添加记录</div>${seg}${subBar}${body}</div>`;
+  return `<div class="card rec-card"><h3>🎯 成绩预警 · 待谈推荐</h3><div class="note">依成绩信号（退步 / 临界 / 偏科 / 波动）＋本机记录（作业 / 考勤 / 违纪 / 抽背）排序 · 取最需关注 ${rec.rows.length} 人 · 点「谈(填稿)」自动生成个性化谈话稿并填入下方 · 改完点添加记录</div>${seg}${subBar}${body}</div>`;
 }
 function chatView(v){CHAT_VIEW=v;refresh();}
 function chatSub(s){CHAT_SUB=s;refresh();}
-/* 谈心稿生成器：按当前视角与该生真实成绩信号自动生成可直接抄录的谈话稿。
-   不写死名单——换考试、换视角实时匹配；点「谈」时填入登记框，老师改完再确认保存。 */
+/* 本机行为信号：作业/考勤/违纪/抽背/培优/谈心/积分，给谈话稿补“学习之外的真实证据”。
+   只在教师端读取；家长版锁在查询页，不展示这些登记数据。 */
+function chatLocalSignals(name){
+  const o={hwMiss:0,hwLast:"",hwSubs:{},ptSum:0,ptBad:0,ptGood:0,
+    rollLate:0,rollAbsent:0,rollLeave:0,disc:0,discLast:"",
+    recMiss:0,recLast:"",recSubs:{},pyPlus:0,pyMinus:0,pyNote:"",
+    chatCnt:0,chatFollow:0,chatLast:"",boarder:false,tags:[]};
+  try{
+    o.boarder=(DATA.meta.boarders||[]).includes(name);
+    LS("g16_hw",[]).forEach(h=>{
+      const done=new Set(h.done||[]),aud=(typeof audList==='function')?audList(h):(h.aud||[]);
+      if(!aud.includes(name)||done.has(name))return;
+      o.hwMiss++;if(!o.hwLast)o.hwLast=((h.date||"")+" "+(h.subject||"")).trim();
+      const sb=h.subject||"其他";o.hwSubs[sb]=(o.hwSubs[sb]||0)+1;
+    });
+    LS("g16_pt",[]).forEach(e=>{if(e.name!==name)return;const d=+e.delta||0;o.ptSum+=d;if(d<0)o.ptBad++;if(d>0)o.ptGood++;});
+    const ROLL=LS("g16_roll",{});
+    Object.keys(ROLL).forEach(d=>{const st=(ROLL[d]||{})[name];if(st==="迟")o.rollLate++;else if(st==="缺")o.rollAbsent++;else if(st==="请")o.rollLeave++;});
+    const DS=LS("g16_disc",[]).filter(x=>x.name===name);o.disc=DS.length;
+    if(DS.length){const d=DS[DS.length-1];o.discLast=((d.type||"")+(d.desc?"："+d.desc:"")).trim();}
+    LS("g16_recite",[]).forEach(r=>{
+      const done=new Set(r.done||[]),aud=(typeof recAudList==='function')?recAudList(r):(r.aud||[]);
+      if(!aud.includes(name)||done.has(name))return;
+      o.recMiss++;if(!o.recLast)o.recLast=((r.date||"")+" "+(r.subject||"")).trim();
+      const sb=r.subject||"其他";o.recSubs[sb]=(o.recSubs[sb]||0)+1;
+    });
+    const P=LS("g16_py",{})[name]||{};o.pyPlus=P.peiyou||0;o.pyMinus=P.bucha||0;o.pyNote=P.note||"";
+    const CH=LS("g16_chat",[]).filter(c=>c.name===name);o.chatCnt=CH.length;o.chatFollow=CH.filter(c=>c.follow).length;
+    if(CH.length)o.chatLast=CH[CH.length-1].text||"";
+  }catch(e){}
+  if(o.hwMiss)o.tags.push(["作业未交"+o.hwMiss+"次","hw"]);
+  if(o.rollLate+o.rollAbsent)o.tags.push(["考勤异常"+(o.rollLate+o.rollAbsent)+"次","roll"]);
+  if(o.disc)o.tags.push(["违纪"+o.disc+"次","disc"]);
+  if(o.recMiss)o.tags.push(["抽背未过"+o.recMiss+"次","rec"]);
+  return o;
+}
+/* 成绩画像：把本次横向对比、纵向趋势、学科结构、分数线差距一次算清，供谈话稿直接引用。 */
+function chatScoreAnalysis(name){
+  const exs=EXAMS(),k=exs.length,N=stu().length,s=byN(name)||{};
+  const st=EX().stats||{},avg=st.avg,lineBk=st.lineBk,lineTk=st.lineTk;
+  const zs=examStuZ(name),rs=examStuRank(name);
+  const zsOk=zs.filter(x=>x!=null&&!isNaN(x)),wave=zsOk.length>=2?Math.round(std(zsOk)):0;
+  const trend=zs.slice(-3).map(x=>x==null?"—":x).join("→");
+  const dz=(zs[k-1]!=null&&zs[k-2]!=null)?+(zs[k-1]-zs[k-2]).toFixed(1):null;
+  const dr=(rs[k-1]!=null&&rs[k-2]!=null)?(rs[k-1]-rs[k-2]):null;
+  const subs=SUBJ_SCORED.map(sb=>{
+    const v=s.s?.[sb],hist=examStuSubj(name,sb),prev=hist[k-2];
+    const rate=v!=null&&FULL[sb]?Math.round(v/FULL[sb]*100):null;
+    const rankMapNow=rankMap(CUR_EXAM,sb),rank=rankMapNow[name]!=null?rankMapNow[name]:null;
+    const savg=st.subAvg&&st.subAvg[sb]!=null?st.subAvg[sb]:null;
+    const diff=(v!=null&&savg!=null)?+(v-savg).toFixed(1):null;
+    const delta=(v!=null&&prev!=null)?+(v-prev).toFixed(1):null;
+    return {sub:sb,v,rate,rank,savg,diff,delta};
+  }).filter(x=>x.v!=null);
+  const scoreOf=x=>Math.max(0,-(x.diff||0))+Math.max(0,-(x.delta||0))*1.2+(x.rate<45?14:0)+(x.rate<60?8:0);
+  const priority=subs.slice().sort((a,b)=>scoreOf(b)-scoreOf(a))
+    .filter(x=>(x.diff!=null&&x.diff<0)||(x.rate!=null&&x.rate<60)).slice(0,2);
+  if(!priority.length&&subs.length)priority.push(subs.slice().sort((a,b)=>(a.rate||0)-(b.rate||0))[0]);
+  const gapBk=(lineBk!=null&&s.z!=null)?+(lineBk-s.z).toFixed(1):null;
+  const gapTk=(lineTk!=null&&s.z!=null)?+(lineTk-s.z).toFixed(1):null;
+  const subTxt=subs.slice().sort((a,b)=>(a.rate||0)-(b.rate||0)).map(x=>
+    `${x.sub}${x.v}分(${x.rate}%${x.diff!=null?`，${x.diff>=0?"高":"低"}班均${Math.abs(x.diff)}分`:""}${x.rank!=null?`，第${x.rank}名`:""}${x.delta!=null?`，较上次${x.delta>0?"+":""}${x.delta}`:""})`
+  ).join("；");
+  const strong=subs.filter(x=>x.rate>=70&&x.diff!=null&&x.diff>=0).map(x=>x.sub);
+  const low=subs.filter(x=>(x.diff!=null&&x.diff<-8)||(x.rate!=null&&x.rate<50)).map(x=>x.sub);
+  const mild=subs.filter(x=>x.diff!=null&&x.diff<-2&&x.diff>=-8).map(x=>x.sub);
+  const lineTxt=[
+    gapBk!=null?(gapBk>0?`距本科线${lineBk}差${gapBk}分`:`已过本科线${lineBk} ${Math.abs(gapBk)}分`):"",
+    gapTk!=null?(gapTk>0?`距本一线${lineTk}差${gapTk}分`:`已过本一线${lineTk} ${Math.abs(gapTk)}分`):""
+  ].filter(Boolean).join("；");
+  const avgGap=(avg!=null&&s.z!=null)?+(s.z-avg).toFixed(1):null;
+  const plan=chatScorePlan(name,{subs,gapBk,gapTk,lineBk,lineTk});
+  const text=`【成绩画像】本次综合${s.z}分，班级第${s.r}/${N}名${s.l!=null?`，年级第${s.l}名`:""}，${avgGap!=null?`班均${avg}，${avgGap>=0?"高":"低"}${Math.abs(avgGap)}分`:""}${lineTxt?`；${lineTxt}`:""}。近${zsOk.length}次综合${trend}${dz!=null?`，较上次${dz>0?"+":""}${dz}分`:""}${dr!=null?`，名次${dr>0?"退":"进"}${Math.abs(dr)}名`:""}${wave?`，波动±${wave}分`:""}。各科：${subTxt}${strong.length?`。强项${strong.join("、")}`:''}${low.length?`；明显短板${low.join("、")}`:''}${mild.length?`；相对薄弱${mild.join("、")}`:''}。`;
+  return {text,subs,priority,gapBk,gapTk,avgGap,wave,dz,dr,lineBk,lineTk,avg,plan};
+}
+/* 冲线提分方案：真实差值 + 按各科「现实可补空间」倒推目标分，不画饼。
+   空间来自三处真实数据：距满分余量、距班均差距、本人历史最高分（曾达到过=可达）。
+   按空间大→得分率低→低于班均排序，依次分配差额，封顶于空间；空间不够就如实写「还差X分」。 */
+function chatScorePlan(name,an){
+  const s=byN(name)||{},st=EX().stats||{},z=s.z;
+  const lineBk=st.lineBk,lineTk=st.lineTk;
+  if(z==null||lineBk==null&&lineTk==null)return null;
+  let target,targetName;
+  if(lineBk!=null&&z<lineBk){target=lineBk;targetName="本科线";}
+  else if(lineTk!=null&&z<lineTk){target=lineTk;targetName="本一线";}
+  else if(lineTk!=null){target=lineTk+10;targetName="稳达本一（本一线+10）";}
+  else {target=lineBk+10;targetName="稳达本科（本科线+10）";}
+  const gap=Math.max(0,+(target-z).toFixed(1));
+  const subj=(an.subs||[]).map(x=>{
+    const full=FULL[x.sub]||100,head=Math.max(0,+(full-x.v).toFixed(1));
+    const hs=examStuSubj(name,x.sub).filter(y=>y!=null&&!isNaN(y));
+    const best=hs.length?Math.max.apply(null,hs):x.v;
+    const toBest=Math.max(0,+(best-x.v).toFixed(1));
+    let space=Math.min(head,Math.max(4,Math.round(Math.max(0,-(x.diff||0))*0.6),Math.min(toBest,10)));
+    if(x.rate!=null&&x.rate<45)space=Math.min(head,Math.max(space,8));
+    if(x.diff!=null&&x.diff>=0)space=Math.min(space,6);
+    return {sub:x.sub,v:x.v,diff:x.diff,rate:x.rate,best,space};
+  }).filter(x=>x.space>=2&&x.v!=null);
+  if(!subj.length)return null;
+  subj.sort((a,b)=>(b.space-a.space)||((a.rate||100)-(b.rate||100))||((a.diff||0)-(b.diff||0)));
+  const picks=[];let left=gap;
+  for(const it of subj.slice(0,4)){
+    if(left<2)break;
+    const give=Math.min(it.space,left);
+    if(give<2)break;
+    picks.push({sub:it.sub,v:it.v,diff:it.diff,best:it.best,gain:give,next:+(it.v+give).toFixed(1),space:it.space});
+    left=+(left-give).toFixed(1);
+  }
+  const sumGain=+(picks.reduce((a,p)=>a+p.gain,0)).toFixed(1);
+  const txt=picks.map(p=>{
+    let why="把基础分拿稳";
+    if(p.diff!=null&&p.diff<=-6&&p.gain<=Math.abs(p.diff)*0.85)why=`先追班均差的${Math.abs(p.diff)}分`;
+    else if(p.best!=null&&p.best-p.v>=p.gain)why=`你考过${Math.round(p.best)}分，先拿回丢掉的`;
+    else if(p.rate!=null&&p.rate<50)why="低分题空间大，先把会的做对";
+    return `${p.sub}${p.v}→${p.next}（+${p.gain}，${why}）`;
+  }).join("、");
+  const lead=picks[0]?picks[0].sub:"弱科";
+  let text;
+  if(gap<=0)text=`【冲线方案】综合${z}分已站上${targetName}，下一步稳住${lead}，别让成绩掉回去。`;
+  else if(left<=0.5)text=`【冲线方案】${targetName}${target}，现在差${gap}分。按各科可补空间这样分：${txt}；${picks.length}科按目标补齐合计+${sumGain}分，正好够到${targetName}。先盯${lead}这一科，把最容易拿的分拿到手。`;
+  else text=`【冲线方案】${targetName}${target}，现在差${gap}分。按各科现实空间，最划算的是：${txt}；合计+${sumGain}分。先把这${sumGain}分拿到，距${targetName}还差${Math.max(0,+(gap-sumGain).toFixed(1))}分，下一阶段再补其余科目，分步冲线。`;
+  /* 提醒：空间用满仍不足时如实写，不画饼；差距很大时先立第一阶段目标 */
+  return {text,target,targetName,gap,picks,sumGain,left,lineBk,lineTk};
+}
+/* 谈心稿生成器：按当前视角 + 真实成绩信号 + 本机行为记录生成可直接抄录的谈话稿。
+   不写死名单——换考试、换视角、换本机记录实时匹配；点「谈」只填框，老师改完再确认保存。 */
 function chatDraft(name,row){
   const s=byN(name);if(!s)return "";
   const exs=EXAMS(),k=exs.length,N=stu().length;
-  const weakSub=(s.s?Object.entries(s.s).filter(([k2,v])=>v!=null&&FULL[k2]).sort((a,b)=>a[1]/FULL[a[0]]-b[1]/FULL[b[0]])[0]:null);
-  const goodSub=(s.s?Object.entries(s.s).filter(([k2,v])=>v!=null&&FULL[k2]).sort((a,b)=>b[1]/FULL[b[0]]-a[1]/FULL[a[0]])[0]:null);
+  const sig=chatLocalSignals(name);
+  const an=chatScoreAnalysis(name);
+  const seed=chatSeed(name+"|"+CHAT_VIEW+"|"+CHAT_SUB+"|"+CUR_EXAM+"|"+sig.chatCnt+"|"+CHAT_ROLL);
+  const pick=(arr,i)=>chatPick(arr,seed,i);
+  const ranked=(s.s?Object.entries(s.s).filter(([k2,v])=>v!=null&&FULL[k2]).map(([sub,v])=>({sub,v,rt:v/FULL[sub]})).sort((a,b)=>a.rt-b.rt):[]);
+  /* 强项按真实相对优势选：得分率≥60%且不低于班均，再看班内名次；没有就退到得分率最高一科 */
+  const relGood=an.subs.filter(x=>x.rate>=60&&x.diff!=null&&x.diff>=0)
+    .sort((a,b)=>(b.rate-a.rate)||((a.rank||999)-(b.rank||999)))[0];
+  const goodSub=relGood||an.subs.slice().sort((a,b)=>((b.diff||0)-(a.diff||0))||((b.rate||0)-(a.rate||0)))[0]||null;
+  const weakSubs=ranked.filter(x=>x.rt<0.66).slice(0,2);
   const tg=tgtOf(name);
-  const ranks=examStuRank(name),ranksOk=ranks.filter(x=>x!=null);
-  const zs=examStuZ(name),zsOk=zs.filter(x=>x!=null);
+  const ranks=examStuRank(name),zs=examStuZ(name);
   const back=(ranks.length>=2&&ranks[k-1]!=null&&ranks[k-2]!=null)?(ranks[k-1]-ranks[k-2]):0; // 正=退步
   const scoreUp=(zs.length>=2&&zs[k-1]!=null&&zs[k-2]!=null)?(zs[k-1]-zs[k-2]):0;
-  const wave=zsOk.length>=2?Math.round(std(zsOk)):0;
+  const wave=std(zs.filter(x=>x!=null))>=8?Math.round(std(zs.filter(x=>x!=null))):0;
   const pct=(v,sub)=>v!=null&&FULL[sub]?(v/FULL[sub]*100).toFixed(0):null;
-  let good="",problems=[],acts=[],goal="";
-
+  let good="",problems=[],acts=[],goal="",review="";
+  if(sig.chatCnt){
+    const last=sig.chatLast.length>26?sig.chatLast.slice(0,26)+"…":sig.chatLast;
+    const key=last||"先稳住状态";
+    review=pick([
+      `上次我们聊到「${key}」，这次先看有没有做到。`,
+      `还记得上次说的「${key}」吗？这次先对对账。`,
+      `从上次「${key}」到现在，我们先看看变化。`,
+      `上次留下的「${key}」，这次该有回音了。`,
+      `先把上次的「${key}」接上，再谈这次。`
+    ],4);
+  }
   if(CHAT_VIEW==='sub'){
-    const sub=CHAT_SUB,v=s.s?.[sub],rt=pct(v,sub);
+    const sub=CHAT_SUB,v=s.s?.[sub],rt=pct(v,sub),rts=examStuRate(name,sub).filter(x=>x!=null);
     const subjRank=examStuSubjRank(name,sub),sr=subjRank[k-1],sp=subjRank[k-2];
     const subBack=(sr!=null&&sp!=null)?(sr-sp):0;
-    const subRates=examStuRate(name,sub).filter(x=>x!=null);
-    const subWave=subRates.length>=2?Math.round(std(subRates)):0;
+    const subWave=rts.length>=2?Math.round(std(rts)):0;
     const avgSub=(EX().stats&&EX().stats.subAvg&&EX().stats.subAvg[sub])||null;
-    if(goodSub&&goodSub[0]===sub&&rt!=null)good+=`${sub}是你的强项（${v}分，得分率${rt}%），说明这门课你学得进去。`;
-    else if(rt!=null&&avgSub!=null&&v>=avgSub)good+=`${sub}这次${v}分，得分率${rt}%，达到班级均分，底子还在。`;
-    else good+=`作为你的${sub}老师，我想和你认真聊聊这门课。`;
-    if(rt!=null&&rt<60)problems.push(`${sub}只有${v}分、得分率${rt}%${avgSub!=null?`，比班均${avgSub}低${(avgSub-v).toFixed(0)}分`:""}`);
-    if(subBack>0)problems.push(`${sub}名次退了${subBack}名`);
-    if(sr!=null&&N)problems.push(`${sub}排第${sr}名，还在后段`);
-    if(subWave>=10)problems.push(`${sub}成绩波动±${subWave}%`);
+    const gap=avgSub!=null&&v!=null?avgSub-v:null;
+    if(goodSub&&goodSub.sub===sub&&rt!=null)good+=pick([
+      `${sub}是你的强项（${v}分，得分率${rt}%），说明这门课你学得进去。`,
+      `${sub}这次${v}分、得分率${rt}%，是你手里最稳的一张牌。`,
+      `先说${sub}：${v}分、得分率${rt}%，这块你是能学明白的。`,
+      `${sub}${v}分、得分率${rt}%，别小看这份底子。`
+    ],1);
+    else if(gap!=null&&gap<=0)good+=pick([
+      `${sub}这次${v}分，得分率${rt}%，达到班级均分${avgSub}，底子还在。`,
+      `${sub}${v}分，得分率${rt}%，跟上了班均${avgSub}，说明路子没走偏。`,
+      `这次${sub}拿到${v}分、得分率${rt}%，至少站到了班均${avgSub}这条线上。`
+    ],1);
+    else good+=pick([
+      `作为你的${sub}老师，我想和你认真聊聊这门课。`,
+      `今天单把${sub}拿出来说说，咱们不绕弯子。`,
+      `${sub}这门课，我琢磨了很久，想跟你对一对。`,
+      `这次${sub}的情况，我觉得有必要坐下来谈清楚。`
+    ],1);
+    if(sig.boarder)good+=pick([
+      `你住校，晚自习时间其实比走读同学更整块，关键是怎么用在这门课上。`,
+      `住校的好处是晚上有整段时间，${sub}最需要的就是这种连续劲。`,
+      `你在校住，晚自习别只顾赶作业，${sub}得专门留一块时间。`
+    ],2);
+    /* 该科分数/班均差在【画像】里、退步与波动在走势里，问题段只留本机记录 */
+    if(rt!=null&&rt<60)problems.push(`${sub}只有${v}分、得分率${rt}%${gap>0?`，比班均低${gap.toFixed(0)}分`:""}`);
+    const hwN=sig.hwSubs[sub]||0,recN=sig.recSubs[sub]||0;
+    if(hwN)problems.push(`本机记录里${sub}作业有${hwN}次没交${sig.hwLast?`（最近${sig.hwLast}）`:""}`);
+    if(recN)problems.push(`${sub}抽背有${recN}次没过`);
     if(!problems.length)problems.push(`${sub}还有提升空间`);
     if(rt!=null&&rt<45){
-      acts.push(`这周把${sub}课本前几章的概念、公式抄一遍，先弄懂意思再做题`);
-      acts.push(`每天做2道最基础的题，错了当场来问我`);
+      acts.push(pick([
+        `这周把${sub}课本前几章的概念、公式抄一遍，先弄懂意思再做题`,
+        `先把${sub}课本例题盖住答案重做，概念不清楚就翻回去看`,
+        `用一张纸把${sub}这章的公式和适用条件列出来，贴桌上每天看`
+      ],8));
+      acts.push(pick([
+        `每天做2道最基础的题，错了当场来问我`,
+        `每天固定10分钟只做基础题，做对打勾、错的写一步原因`,
+        `先挑课本课后A组题，做完就对答案，别急着上难题`
+      ],9));
     }else{
-      acts.push(`${sub}错题按类型重做一遍，重点看失分最多的题型`);
-      acts.push(`每天限时练1组基础题，把会的分稳稳拿到手`);
+      acts.push(pick([
+        `${sub}错题按类型重做一遍，重点看失分最多的题型`,
+        `把${sub}最近两张卷子摊开，只订正重复错的那一类`,
+        `${sub}错题本按「概念错/计算错/审题错」分三栏，先看概念栏`
+      ],8));
+      acts.push(pick([
+        `每天限时练1组基础题，把会的分稳稳拿到手`,
+        `每天10分钟限时练，做完自己先判分，错了标个三角`,
+        `先把选择填空的基础分守住，大题分步写，能拿几分是几分`
+      ],9));
     }
-    acts.push(`每周找我面批一次，我们盯着变化调整`);
+    const bBeh=[];
+    if(hwN)bBeh.push("把欠的作业补齐");
+    if(recN)bBeh.push("早读把背诵过一遍");
+    if(bBeh.length)acts.push(`另外这周先${bBeh.join("、")}，把这几件小事做实。`);
+    acts.push(pick([
+      `每周找我面批一次，我们盯着变化调整`,
+      `周三放学带一份错题来，我当面给你圈三道最该改的`,
+      `有不会的当天来问，别攒到周末`
+    ],12));
+    const sx=an.subs.find(y=>y.sub===CHAT_SUB);
     const tgtRt=rt!=null?Math.min(100,+rt+10):null;
-    goal=tgtRt!=null?`把${sub}提到${tgtRt}%的得分率，这门课就稳了。老师陪你一步步补。`:"先把基础打牢，成绩自然会起来。";
+    const tgtRank=sr!=null?Math.max(1,sr-Math.max(2,Math.round(N*0.03))):null;
+    const subCore=`${sub}下次冲${tgtRt!=null?tgtRt+"%得分率":"及格线"}${tgtRank?`、进第${tgtRank}名`:""}；`+
+      (sx&&sx.delta<0?`先追回上次的${Math.abs(sx.delta)}分。`:sx&&sx.diff<0?`先追班均${Math.abs(sx.diff)}分。`:`稳住优势再往上。`);
+    goal=pick([
+      `${subCore}老师陪你一步步补。`,
+      `${subCore}我们不贪多，先做到这一条。`,
+      `${subCore}按这个节奏走两周，我看得到变化。`,
+      `${subCore}你肯开口问，这门课就还有得涨。`
+    ],13);
   }else{
-    if(scoreUp>0)good+=`这次综合${s.z}分，比上次进步${scoreUp}分`;
-    else if(back<0)good+=`这次综合${s.z}分，班级第${s.r}名，比上次前进${-back}名`;
-    else good+=`这次综合${s.z}分，班级第${s.r}名`;
-    if(goodSub){const g=pct(goodSub[1],goodSub[0]);good+=`；${goodSub[0]}${goodSub[1]}分${g?`（得分率${g}%）`:""}是你的强项，说明有能力学好。`;}
+    /* 分数名次全在【成绩画像】，开场只定调 */
+    good+=pick([
+      `这次我们就事论事`,
+      `先看好的一面`,
+      `${shortEx(CUR_EXAM)}这场`,
+      `把成绩摊开看`,
+      `这次成绩单上`
+    ],1);
+    /* 分数/名次/强科细节全在【成绩画像】，开场只点一句定调，不重复报数 */
+    if(goodSub)good+=pick([
+      `，${goodSub.sub}这块撑得住，是你的底气。`,
+      `，${goodSub.sub}拿得出手，别丢掉。`,
+      `，${goodSub.sub}稳住了，说明你学得会。`,
+      `，${goodSub.sub}是你最可靠的一科。`,
+      `，${goodSub.sub}能撑住局面，这点要肯定。`
+    ],2);
     else good+="。";
-    if(tg&&tg.yi)problems.push(`你是本一目标生，现在离本一线还有差距`);
-    if(back>0)problems.push(`名次退了${back}名`);
-    if(wave>=10)problems.push(`波动比较大（±${wave}分）`);
-    if(s.r!=null&&N&&s.r>Math.round(N*0.66))problems.push(`班级排${s.r}/${N}名，位置偏后`);
-    if(weakSub){const wp=pct(weakSub[1],weakSub[0]);problems.push(`${weakSub[0]}只有${weakSub[1]}分${wp?`（得分率${wp}%）`:""}，是最明显的短板`);}
-    if(s.w&&s.w.length>=2)problems.push(`${s.w.join("、")}多科亮红灯`);
+    if(sig.hwMiss===0&&LS("g16_hw",[]).length)good+=pick([
+      `本机作业记录里你都能按时交，这点做得稳。`,
+      `作业这块没欠账，说明你对自己有要求。`,
+      `最近作业都能交齐，这份稳定值得保留。`
+    ],3);
+    /* 退步/波动/后段/短板在画像里已有真实数字，问题段只留画像没写的行为信号 */
+    if(tg&&tg.yi)problems.push(`本一目标生，离目标线还有差距`);
+    else if(tg&&tg.ben)problems.push(`本科目标生，还能再往上顶一截`);
+    if(sig.hwMiss)problems.push(`作业记录里有${sig.hwMiss}次未交${sig.hwLast?`（最近${sig.hwLast}）`:""}`);
+    if(sig.rollLate+sig.rollAbsent)problems.push(`考勤有迟到${sig.rollLate}次、缺勤${sig.rollAbsent}次`);
+    if(sig.disc)problems.push(`有${sig.disc}次违纪记录${sig.discLast?`（最近${sig.discLast}）`:""}`);
+    if(sig.recMiss)problems.push(`抽背有${sig.recMiss}次没过`);
+    if(sig.ptSum<0)problems.push(`积分累计${sig.ptSum}分，规则执行上还有反复`);
     if(!problems.length)problems.push(`成绩还可以再往上冲一冲`);
-    acts.push(`先稳住状态，每天晚自习最后20分钟复盘当天错题`);
-    if(weakSub){
-      const wt=pct(weakSub[1],weakSub[0]);
-      acts.push(`${weakSub[0]}从课本基础补起${wt&&+wt<45?"，先不做难题":"，重点题型反复练"}`);
-    }
-    if(s.w&&s.w.length>=2)acts.push(`${s.w.slice(0,2).join("、")}每天各花15分钟补基础`);
-    acts.push(`${tg?(tg.yi?"本一目标生":"本科目标生")+"身份别放松，":""}一周后来找我复盘一次`);
-    const tgtZ=(tg&&tg.rank)?`把名次稳稳往前挪，向目标线靠拢`:"把总分往上拉一截，名次往前挪";
-    goal=`${tgtZ}。你不是学不会，关键是把时间抢回来、把短板一寸寸补上，老师盯着你。`;
+    acts.push(pick([
+      `先稳住状态，每天晚自习最后20分钟复盘当天错题`,
+      `先把节奏稳住：当天错题当天记，别攒成一周的糊涂账`,
+      `每天留20分钟给自己对账：今天哪里丢分，为什么丢`,
+      `先不急着加难题，把每天的学习闭环做完整`
+    ],8));
+    /* 措施目标分与【冲线方案】同源：同一篇稿子不能出现两套目标数字 */
+    const planBySub={};(an.plan&&an.plan.picks||[]).forEach(p=>planBySub[p.sub]=p);
+    an.priority.filter(Boolean).forEach((x,i)=>{
+      const pp=planBySub[x.sub];
+      const inc=pp?pp.gain:Math.max(3,Math.round(Math.abs(x.diff||0)*0.35));
+      const tgt=pp?pp.next:Math.min(FULL[x.sub],Math.round(x.v+inc));
+      const way=x.rate<45?"先回课本弄懂概念和例题":(x.delta!=null&&x.delta<0?"把错题按错因重做一遍":"限时练基础题保住得分");
+      acts.push(pick([
+        `${x.sub}按「${way}」补，下次目标${tgt}分（+${inc}）`,
+        `${x.sub}距班均${Math.abs(x.diff||0)}分，先追回一半：${way}，目标${tgt}分`,
+        `${x.sub}先${way}，下次冲${tgt}分，这块是提总分最快的地方`,
+        `${x.sub}连做两周：${way}，目标${tgt}分；别贪难题，先把该拿的分拿稳`
+      ],9+i));
+    });
+    /* 行为信号合并成一条，避免作业/考勤/违纪/抽背各占一段 */
+    const behave=[];
+    if(sig.hwMiss)behave.push("补齐欠下的作业");
+    if(sig.rollLate+sig.rollAbsent)behave.push("到班时间稳住");
+    if(sig.disc)behave.push("守住课堂纪律");
+    if(sig.recMiss)behave.push("早读把背诵过一遍");
+    if(behave.length)acts.push(`另外这周先把${behave.join("、")}做实，小事稳住了成绩才稳。`);
+    if(sig.boarder)acts.push(pick([
+      `住校晚自习按「补弱科30分钟＋错题20分钟」固定下来，别把整块时间刷碎`,
+      `住校的整块时间别只用来赶作业，先给弱科30分钟，再复盘错题`,
+      `晚自习给自己排个顺序：作业→弱科→错题，别一坐下就刷手机或发呆`
+    ],14));
+    acts.push(pick([
+      `每周三放学找我10分钟，只盯这两件小事，下周我们对结果`,
+      `这周先约一次短聊，只盯两件小事，下周我们对结果`,
+      `一周给我一次反馈，哪怕只说一句「哪科还是卡」，我们就能调方向`
+    ],15));
+    /* 收尾压成一句：名次目标 + 冲线一句话，不重复方案里的科目详情 */
+    const up=Math.max(2,Math.round(N*0.03));
+    const core=tg?`下次往前挪${up}名，`:`下次往前挪${up}名，`;
+    const lineCore=an.plan&&an.plan.gap>0
+      ?`按方案${an.plan.picks.length}科补${an.plan.sumGain}分${an.plan.left<=0.5?"就够到"+an.plan.targetName:"先把差距压下来"}`
+      :an.gapBk>0?`先冲本科线，还差${an.gapBk}分`:an.gapTk>0?`本一线还差${an.gapTk}分`:`已站上线，稳住再往上走`;
+    goal=pick([
+      `${core}${lineCore}，我下周看你。`,
+      `${core}${lineCore}；按节奏走，变化会出来。`,
+      `${core}${lineCore}；先把能拿的分拿稳，我陪你磨。`,
+      `${core}${lineCore}；这一周把两件小事做实就行。`,
+      `${core}${lineCore}；底子不差，差的是持续，守住每天20分钟。`
+    ],7);
   }
-  const head=`${CHAT_VIEW==='sub'?CHAT_SUB+"老师":"班主任"}找你聊：${good}`;
-  const body=`但也要看清问题：${problems.join("，")}。建议这么做：${acts.map((a,i)=>`${i+1}) ${a}`).join("；")}。${goal}`;
+  const who=CHAT_VIEW==='sub'?CHAT_SUB+"老师":"班主任";
+  const head=pick([
+    `${who}找你聊：${good}`,
+    `${name}，我们聊聊${CHAT_VIEW==='sub'?CHAT_SUB:"最近这段"}：${good}`,
+    `${who}今天想跟你说说：${good}`,
+    `${shortEx(CUR_EXAM)}之后，${who}想跟你捋一捋：${good}`,
+    `坐下来把${CHAT_VIEW==='sub'?CHAT_SUB:"这学期"}说清楚：${good}`
+  ],0);
+  const pl=pick([
+    "但也要看清问题：","不过短板也得摆出来：","问题同样清楚：","好的说完了，问题也得认：","咱们也得面对这几件事："
+  ],5);
+  const al=pick([
+    "建议这么做：","接下来按这几步来：","我们按这几步走：","落地动作就是这几件：","先做这几件事："
+  ],6);
+  const anText=CHAT_VIEW==='sub'?(()=>{
+    const x=an.subs.find(y=>y.sub===CHAT_SUB),hist=examStuSubj(name,CHAT_SUB);
+    if(!x)return an.text+(an.plan?an.plan.text:"");
+    const tr=hist.slice(-3).map(v=>v==null?"—":v).join("→");
+    let txt=`【${CHAT_SUB}画像】${x.v}分、得分率${x.rate}%${x.savg!=null?`，班均${x.savg}，${x.diff>=0?"高":"低"}${Math.abs(x.diff)}分`:""}${x.rank!=null?`，班内第${x.rank}名`:""}${x.delta!=null?`，较上次${x.delta>0?"+":""}${x.delta}分`:""}；近${hist.filter(v=>v!=null).length}次${tr}。`;
+    if(an.plan&&an.plan.gap>0){
+      const p=an.plan.picks&&an.plan.picks.find(y=>y.sub===CHAT_SUB);
+      txt+=p?`【冲线作用】这次总分距${an.plan.targetName}还差${an.plan.gap}分；${CHAT_SUB}提到${p.next}分（+${p.gain}）就能补上其中${p.gain}分，是提分路线里的一块。`:
+        `【冲线作用】总分距${an.plan.targetName}还差${an.plan.gap}分，${CHAT_SUB}先把基础分守稳，就是给总分托底。`;
+    }
+    return txt;
+  })():(an.text+(an.plan?an.plan.text:""));
+  const body=`${review}${anText}${pl}${problems.join("，")}。${al}${acts.map((a,i)=>`${i+1}) ${a}`).join("；")}。${goal}`;
   return head+body;
 }
 function chatFill(name){
@@ -5138,7 +5434,7 @@ function chatFill(name){
   const t=document.getElementById("chatText");
   const row=(typeof chatRecommend==='function')?chatRecommend().rows.find(r=>r.name===name):null;
   const draft=chatDraft(name,row);
-  if(t){if(draft)t.value=draft;t.focus();}
+  if(t){if(draft)t.value=draft;t.focus();autoGrow(t);}
   const ty=document.getElementById("chatType");
   if(ty&&draft){
     const want=(CHAT_VIEW==='sub')?"学习习惯":(row&&row.tags&&row.tags.some(x=>x[1]==='edge')?"目标激励":"学习习惯");
@@ -5146,7 +5442,19 @@ function chatFill(name){
   }
   toast(draft?"已填入姓名和谈话稿，改完点添加记录":"已填入："+name);
 }
+/* 换一版话术：只换措辞，不换成绩事实；只改内存计数，不写入任何记录。 */
+function chatReroll(){
+  const el=document.getElementById("chatName"),name=(el&&el.value||"").trim();
+  if(!name){toast("先点「谈(填稿)」选一个学生");return;}
+  CHAT_ROLL++;chatFill(name);toast("已换一版话术，内容未保存");
+}
 
+/* 谈话稿自动撑开输入框：内容多长就显示多长，不用在两行小框里来回拖滚动条。 */
+function autoGrow(el){
+  if(!el)return;
+  el.style.height="auto";
+  el.style.height=Math.max(el.scrollHeight,150)+"px";
+}
 function vChat(){
   const CH=LS("g16_chat",[]);
   const names=roster();
@@ -5160,8 +5468,11 @@ function vChat(){
       <select class="sel" id="chatType">${CHAT_TYPES.map(t=>`<option>${t}</option>`).join("")}</select>
       <label class="sel" style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:0;min-width:96px"><input type="checkbox" id="chatFollow"> 需回访</label>
     </div>
-    <textarea id="chatText" class="sel" rows="2" placeholder="谈话内容摘要（如：近期上课走神，已沟通调整，家长已知晓）"></textarea>
-    <div style="margin-top:8px"><button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:700" onclick="chatAdd()">＋ 添加记录</button></div>
+    <textarea id="chatText" class="sel chat-input" rows="6" oninput="autoGrow(this)" placeholder="谈话内容摘要；点上方「谈(填稿)」会按成绩＋本机记录生成初稿，改完再添加"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="sel" style="background:#eef2ff;border:1.5px solid #c7d2fe;color:#3730a3;cursor:pointer;font-weight:700" onclick="chatReroll()">🔄 换一版话术</button>
+      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:700" onclick="chatAdd()">＋ 添加记录</button>
+    </div>
   </div>`;
   const now=Date.now(), wk=now-7*864e5;
   const weekN=CH.filter(c=>{const t=new Date(c.date).getTime();return !isNaN(t)&&t>=wk;}).length;
