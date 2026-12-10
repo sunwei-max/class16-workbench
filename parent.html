@@ -1305,7 +1305,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="9f0e4d4e";
+const BUILD="e8557460";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -4395,8 +4395,9 @@ function vTrend(){
 /* ---------- 点名 ---------- */
 let ROLL_DATE=todayStr();
 let ROLL_MONTH=todayStr().slice(0,7);           /* 请假月度统计当前月份 YYYY-MM */
-const ST={到:{c:"#e8f5e9",t:"#2e7d32",s:"✓"},迟:{c:"#fff3e0",t:"#ef6c00",s:"△"},缺:{c:"#ffebee",t:"#c62828",s:"✗"},请:{c:"#e3f2fd",t:"#1565c0",s:"请"}};
-const ST_CYC=["到","迟","缺","请"];
+/* 点名只有「到 / 请（请假）」两态：用户要求去掉迟到与缺席。历史数据里残留的「迟/缺」保留样式只读显示，不再可切换。 */
+const ST={到:{c:"#e8f5e9",t:"#2e7d32",s:"✓"},请:{c:"#e3f2fd",t:"#1565c0",s:"请"},迟:{c:"#fff3e0",t:"#ef6c00",s:"△"},缺:{c:"#ffebee",t:"#c62828",s:"✗"}};
+const ST_CYC=["到","请"];
 /* 违纪记录类型/处理（班级内部台账，家长版不可见） */
 const DISC_TYPES=["迟到","旷课","课堂违纪","作业未交","携带手机","打架冲突","其他"];
 const DISC_DEALS=["口头提醒","书面检讨","通报批评","联系家长","其他"];
@@ -4404,18 +4405,18 @@ const DISC_DEALS=["口头提醒","书面检讨","通报批评","联系家长","�
 function rollMonthStats(){
   const ROLL=LS("g16_roll",{});
   const names=rollRoster();  /* 空座位不计入考勤统计 */
-  const stat={};names.forEach(n=>stat[n]={请:0,缺:0,迟:0,天:0});
+  const stat={};names.forEach(n=>stat[n]={请:0,天:0});
   Object.keys(ROLL).forEach(d=>{
     if(d.slice(0,7)!==ROLL_MONTH)return;
     const m=ROLL[d]||{};
-    names.forEach(n=>{const st=m[n];if(!st)return;if(st==="请"||st==="缺"||st==="迟"){stat[n][st]++;stat[n].天++;}});
+    names.forEach(n=>{const st=m[n];if(!st)return;if(st==="请"){stat[n].请++;stat[n].天++;}});
   });
   return stat;
 }
 function rollMonthHTML(){
   const stat=rollMonthStats(),names=rollRoster();
   const rows=names.map(n=>({n,...stat[n]})).filter(x=>x.天>0).sort((a,b)=>b.天-a.天);
-  const tot=rows.reduce((o,x)=>({请:o.请+x.请,缺:o.缺+x.缺,迟:o.迟+x.迟}),{请:0,缺:0,迟:0});
+  const tot=rows.reduce((o,x)=>({请:o.请+x.请}),{请:0});
   // 月份可选项（从现有数据里出现的月份 + 当前月）
   const months=new Set(Object.keys(LS("g16_roll",{})).map(d=>d.slice(0,7)));months.add(todayStr().slice(0,7));
   const mlist=Array.from(months).sort().reverse();
@@ -4428,12 +4429,12 @@ function rollMonthHTML(){
       <span style="font-size:13px;color:var(--mut);margin-left:auto">本月涉及 <b style="color:var(--ink)">${rows.length}</b> 人次</span>
     </div>
     <div class="grid3" style="margin-bottom:8px">
-      ${kpi(tot.请,"请假次数")}${kpi(tot.迟,"迟到次数")}${kpi(tot.缺,"缺勤次数")}
+      ${kpi(tot.请,"请假次数")}
     </div>`;
-  if(!rows.length)h+=`<div class="empty">${ROLL_MONTH.replace("-","年")}月暂无请假 / 迟到 / 缺勤记录。</div>`;
+  if(!rows.length)h+=`<div class="empty">${ROLL_MONTH.replace("-","年")}月暂无请假记录。</div>`;
   else{
-    h+=`<div style="overflow-x:auto"><table class="subj-table"><thead><tr><th>姓名</th><th>请假</th><th>迟到</th><th>缺勤</th><th>合计</th></tr></thead><tbody>`;
-    rows.forEach(x=>{h+=`<tr><td>${esc(x.n)}</td><td>${x.请||"—"}</td><td>${x.迟||"—"}</td><td style="color:var(--red);font-weight:700">${x.缺||"—"}</td><td style="font-weight:800">${x.天}</td></tr>`;});
+    h+=`<div style="overflow-x:auto"><table class="subj-table"><thead><tr><th>姓名</th><th>请假</th></tr></thead><tbody>`;
+    rows.forEach(x=>{h+=`<tr><td>${esc(x.n)}</td><td style="font-weight:800">${x.请||"—"}</td></tr>`;});
     h+=`</tbody></table></div>`;
   }
   h+=`<div class="toolbar" style="margin-top:8px"><button class="act-btn" onclick="exportRollMonth()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出本月统计</span></button></div>`;
@@ -4442,8 +4443,8 @@ function rollMonthHTML(){
 }
 function exportRollMonth(){
   const stat=rollMonthStats(),names=rollRoster();
-  const rows=[["姓名","请假次数","迟到次数","缺勤次数","合计"]];
-  names.forEach(n=>{const x=stat[n];if(x.天>0)rows.push([n,x.请,x.迟,x.缺,x.天]);});
+  const rows=[["姓名","请假次数"]];
+  names.forEach(n=>{const x=stat[n];if(x.天>0)rows.push([n,x.请]);});
   if(rows.length===1){alert(ROLL_MONTH+" 暂无考勤异常记录可导出");return;}
   xlsxDownload(`考勤月度统计_${ROLL_MONTH}.xlsx`,[{name:ROLL_MONTH+"月度统计",rows}]);
   toast("📊 月度考勤统计已导出");
@@ -4454,7 +4455,7 @@ function vRoll(){
   /* 空座位不计入总人数：座位已空但仍在成绩名单的人只在下方「未排座位名单」可点，不进应到统计 */
   const unseated=roster().filter(n=>!seated.has(n));
   let cnt={到:0,迟:0,缺:0,请:0};rosterN.forEach(n=>{const stt=map[n]||"到";cnt[stt]++;});
-  const total=rosterN.length, present=cnt.到+cnt.迟;
+  const total=rosterN.length, present=cnt.到;
   const rate=total?Math.round(present/total*100):0;
   const st=seatData();  /* 与班级座位表同源：排座调整/云端同步后点名页同步变化 */
   const aisle=i=>(i===4||i===7)?'border-left:4px solid #334155;':'';
@@ -4470,12 +4471,10 @@ function vRoll(){
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px;font-size:13px">
       <span style="color:var(--ok);font-weight:700">到 ${cnt.到}</span>
-      <span style="color:#ef6c00;font-weight:700">迟 ${cnt.迟}</span>
-      <span style="color:var(--red);font-weight:700">缺 ${cnt.缺}</span>
       <span style="color:#1565c0;font-weight:700">请 ${cnt.请}</span>
       <span style="margin-left:auto;font-weight:800">出勤率 ${rate}%</span>
     </div>
-    <div class="note" style="margin-bottom:6px">默认全员「到」；点座位循环切换：到→迟→缺→请→到。</div>
+    <div class="note" style="margin-bottom:6px">默认全员「到」；点座位切换：到 ↔ 请（请假）。</div>
     <div class="seat-scroll"><div class="seat-grid2">`;
   const fr=n=>{const stt=map[n]||"到",sx=ST[stt];return `<div class="seat front-seat" style="background:${sx.c};border:2px solid ${stt==="到"?"#c8e6c9":"#888"};cursor:pointer" onclick="rollTap('${n}')"><div class="nm" style="color:${sx.t}">${n}</div><div class="wk" style="font-weight:800;color:${sx.t}">${sx.s}</div></div>`;};
   st.rows.forEach(r=>{h+=`<div class="seat-label">${r[0]}</div>`;r.slice(1).forEach((n,i)=>{h+=`<div style="${aisle(i+1)}">${n?seatCell(n):'<div class="seat empty-s">空座</div>'}</div>`;});});
@@ -4490,7 +4489,7 @@ function vRoll(){
   h+=rollMonthHTML();
   /* ---- 课堂表同步（看板）面板：手动填入同步链接，点名字自动提交同步 ---- */
   const SYNC_URL=LS("g16_sync_url","")||"", SYNC_AUTO=LS("g16_sync_auto","1")!=="0", SYNC_T=LS("g16_sync_t","")||"";
-  const leaveNames=rollRoster().filter(n=>{const st=map[n]||"到";return st==="缺"||st==="请";});
+  const leaveNames=rollRoster().filter(n=>{const st=map[n]||"到";return st==="请";});
   h+=`<div class="card sync-card" style="margin-top:14px">
     <h3>🔄 课堂表同步（看板）<span class="sync-status" id="syncStatus"><span class="dot"></span><span class="txt">未连接</span></span></h3>
     <div class="note" style="margin-bottom:10px">粘贴电脑端「手机同步填写」的链接（含 <b>?t=</b> 口令）后点「连接」。链接只存本机，<b>连一次之后下次打开页面会自动重连</b>。点名时勾选「自动同步」，点每个名字都会把当前请假名单 / 应到人数推送到看板。</div>
@@ -4573,7 +4572,7 @@ function SYNC_connect(url){if(url==null){var urlEl=document.getElementById("sync
 function SYNC_publish(obj){if(!SYNC_token){SYNC_setStatus("未连接","err");return false;}if(!SYNC_anyReady()){SYNC_setStatus("暂无可用线路","err");return false;}
   var pkt=SYNC_P(obj,true),sent=0;SYNC_conns.forEach(function(cn){if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);sent++;}catch(e){}}});
   return sent>0;}
-function SYNC_rollPayload(){var m=LS("g16_roll",{})[ROLL_DATE]||{};var nm=rollRoster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="缺"||st==="请";});
+function SYNC_rollPayload(){var m=LS("g16_roll",{})[ROLL_DATE]||{};var nm=rollRoster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="请";});
   var ta=document.getElementById("syncT");var t=ta?ta.value.trim():"";
   /* 与点名页同源：应到人数/请假名单都取 rollRoster()（实际在座，空座不计数；含在座转学生） */
   var o={};if(t)o.t=t;o.leave=leave.length?leave.join("、"):" ";o.expected=nm.length;return o;}
@@ -4581,7 +4580,7 @@ function SYNC_submit(){var ta=document.getElementById("syncT");if(ta)LSset("g16_
 function SYNC_autoconn(){if(LS("g16_sync_auto","1")==="0"){SYNC_refreshStatus();return;}var urlEl=document.getElementById("syncUrl");var url=urlEl?urlEl.value.trim():"";if(!url)url=LS("g16_sync_url","");if(!url){SYNC_refreshStatus();return;}if(SYNC_conns.length>0){SYNC_refreshStatus();return;}SYNC_connect(url);}
 function SYNC_tap(){if(LS("g16_sync_auto","1")==="0")return;if(!document.getElementById("syncUrl"))return;if(!SYNC_token){if(document.getElementById("syncUrl").value.trim()){SYNC_publishOnReady=true;SYNC_connect();}return;}if(!SYNC_anyReady()){SYNC_publishOnReady=true;return;}
   SYNC_publish(SYNC_rollPayload());}
-function rollTap(n){const R=LS("g16_roll",{});const m=R[ROLL_DATE]||{};const cur=m[n]||"到";m[n]=ST_CYC[(ST_CYC.indexOf(cur)+1)%ST_CYC.length];R[ROLL_DATE]=m;LSset("g16_roll",R);refresh();SYNC_tap();}
+function rollTap(n){const R=LS("g16_roll",{});const m=R[ROLL_DATE]||{};const cur=m[n]||"到";m[n]=(cur==="请")?"到":"请";R[ROLL_DATE]=m;LSset("g16_roll",R);refresh();SYNC_tap();}
 function rollResetDay(){if(!confirm("清空 "+ROLL_DATE+" 当日点名？"))return;const R=LS("g16_roll",{});delete R[ROLL_DATE];LSset("g16_roll",R);refresh();
   // 重置当日：把"无请假"的空格推送到看板（沿用当前班次标语与应到人数），避免看板残留旧请假名单
   if(LS("g16_sync_auto","1")!=="0"&&SYNC_token){var ok=SYNC_publish(SYNC_rollPayload());toast(ok?"已重置并同步到看板（无请假）":"已重置，看板未连接未同步");}}
@@ -5031,7 +5030,7 @@ function ptDel(id){LSset("g16_pt",LS("g16_pt",[]).filter(e=>e.id!==id));refresh(
 const CHAT_TYPES=["学习习惯","心理疏导","家校沟通","违纪教育","目标激励","其他"];
 let CHAT_VIEW='head';      // head=班主任(综合) | sub=任课(选科)
 let CHAT_SUB='物理';
-let CHAT_ROLL=0;           // 「换一版话术」计数：同一学生可手动换说法，不写入记录
+let CHAT_ROLL=0;           // 话术散列固定项：同一学生不同情况自动生成不同说法，不再提供手动换版
 /* 话术多样化：姓名+视角+考试场+已谈次数+手动换版数 做稳定散列，
    不同学生自然落到不同句式；同一人每次打开仍是同一版，不会乱跳。 */
 function chatSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
@@ -5046,7 +5045,7 @@ function chatRecommend(){
     const name=s.n;let score=0;const tags=[];
     const sig=chatLocalSignals(name);
     if(sig.hwMiss>=2){score+=Math.min(30,sig.hwMiss*5);tags.push(["作业未交"+sig.hwMiss+"次","hw"]);}
-    if(sig.rollLate+sig.rollAbsent>=2){score+=Math.min(30,(sig.rollLate+sig.rollAbsent)*6);tags.push(["考勤异常"+(sig.rollLate+sig.rollAbsent)+"次","roll"]);}
+    if(sig.rollLeave>=2){score+=Math.min(30,sig.rollLeave*6);tags.push(["请假"+sig.rollLeave+"次","roll"]);}
     if(sig.disc){score+=Math.min(30,sig.disc*10);tags.push(["违纪"+sig.disc+"次","disc"]);}
     if(sig.recMiss>=2){score+=Math.min(24,sig.recMiss*5);tags.push(["抽背未过"+sig.recMiss+"次","rec"]);}
     if(!sig.chatCnt&&score>0)score+=4;
@@ -5114,7 +5113,7 @@ function chatLocalSignals(name){
     if(CH.length)o.chatLast=CH[CH.length-1].text||"";
   }catch(e){}
   if(o.hwMiss)o.tags.push(["作业未交"+o.hwMiss+"次","hw"]);
-  if(o.rollLate+o.rollAbsent)o.tags.push(["考勤异常"+(o.rollLate+o.rollAbsent)+"次","roll"]);
+  if(o.rollLeave)o.tags.push(["请假"+o.rollLeave+"次","roll"]);
   if(o.disc)o.tags.push(["违纪"+o.disc+"次","disc"]);
   if(o.recMiss)o.tags.push(["抽背未过"+o.recMiss+"次","rec"]);
   return o;
@@ -5345,7 +5344,7 @@ function chatDraft(name,row){
     if(tg&&tg.yi)problems.push(`本一目标生，离目标线还有差距`);
     else if(tg&&tg.ben)problems.push(`本科目标生，还能再往上顶一截`);
     if(sig.hwMiss)problems.push(`作业记录里有${sig.hwMiss}次未交${sig.hwLast?`（最近${sig.hwLast}）`:""}`);
-    if(sig.rollLate+sig.rollAbsent)problems.push(`考勤有迟到${sig.rollLate}次、缺勤${sig.rollAbsent}次`);
+    if(sig.rollLeave)problems.push(`本月有${sig.rollLeave}次请假记录`);
     if(sig.disc)problems.push(`有${sig.disc}次违纪记录${sig.discLast?`（最近${sig.discLast}）`:""}`);
     if(sig.recMiss)problems.push(`抽背有${sig.recMiss}次没过`);
     if(sig.ptSum<0)problems.push(`积分累计${sig.ptSum}分，规则执行上还有反复`);
@@ -5373,7 +5372,7 @@ function chatDraft(name,row){
     /* 行为信号合并成一条，避免作业/考勤/违纪/抽背各占一段 */
     const behave=[];
     if(sig.hwMiss)behave.push("补齐欠下的作业");
-    if(sig.rollLate+sig.rollAbsent)behave.push("到班时间稳住");
+    if(sig.rollLeave)behave.push("按时到班，减少请假");
     if(sig.disc)behave.push("守住课堂纪律");
     if(sig.recMiss)behave.push("早读把背诵过一遍");
     if(behave.length)acts.push(`另外这周先把${behave.join("、")}做实，小事稳住了成绩才稳。`);
@@ -5443,18 +5442,18 @@ function chatFill(name){
   }
   toast(draft?"已填入姓名和谈话稿，改完点添加记录":"已填入："+name);
 }
-/* 换一版话术：只换措辞，不换成绩事实；只改内存计数，不写入任何记录。 */
-function chatReroll(){
-  const el=document.getElementById("chatName"),name=(el&&el.value||"").trim();
-  if(!name){toast("先点「谈(填稿)」选一个学生");return;}
-  CHAT_ROLL++;chatFill(name);toast("已换一版话术，内容未保存");
-}
-
 /* 谈话稿自动撑开输入框：内容多长就显示多长，不用在两行小框里来回拖滚动条。 */
 function autoGrow(el){
   if(!el)return;
-  el.style.height="auto";
-  el.style.height=Math.max(el.scrollHeight,150)+"px";
+  /* 两遍：先按内容撑开，再等一帧重算，规避真机软键盘弹出后 scrollHeight 未刷新导致只露几行 */
+  const calc=()=>{el.style.height="auto";el.style.height=Math.max(el.scrollHeight,150)+"px";};
+  calc();requestAnimationFrame(calc);
+  if(!el._agBound){
+    el._agBound=true;
+    el.addEventListener("focus",()=>{calc();setTimeout(calc,120);setTimeout(calc,350);});
+    if(window.visualViewport)window.visualViewport.addEventListener("resize",()=>{if(document.activeElement===el)calc();});
+    window.addEventListener("resize",()=>{if(document.activeElement===el)calc();});
+  }
 }
 function vChat(){
   const CH=LS("g16_chat",[]);
@@ -5469,9 +5468,8 @@ function vChat(){
       <select class="sel" id="chatType">${CHAT_TYPES.map(t=>`<option>${t}</option>`).join("")}</select>
       <label class="sel" style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:0;min-width:96px"><input type="checkbox" id="chatFollow"> 需回访</label>
     </div>
-    <textarea id="chatText" class="sel chat-input" rows="6" oninput="autoGrow(this)" placeholder="谈话内容摘要；点上方「谈(填稿)」会按成绩＋本机记录生成初稿，改完再添加"></textarea>
+    <textarea id="chatText" class="sel chat-input" rows="6" oninput="autoGrow(this)" onfocus="autoGrow(this)" placeholder="谈话内容摘要；点上方「谈(填稿)」会按成绩＋本机记录生成初稿，改完再添加"></textarea>
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-      <button class="sel" style="background:#eef2ff;border:1.5px solid #c7d2fe;color:#3730a3;cursor:pointer;font-weight:700" onclick="chatReroll()">🔄 换一版话术</button>
       <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:700" onclick="chatAdd()">＋ 添加记录</button>
     </div>
   </div>`;
