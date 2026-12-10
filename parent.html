@@ -1305,7 +1305,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="7006a769";
+const BUILD="e1140794";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3366,6 +3366,14 @@ function vProfile(){
     }
     return h+`<div class="empty">👆 请先选择一名学生</div>`;
   }
+  h+=profileDetailHTML(s);
+  return h;
+}
+/* 学生详情主体（一生一档 / 谈心页共用同一份）：现把完整一生一档搬进谈心页，老师先看成绩再谈话。
+   PFX=图表 id 前缀（谈心页用 pf 前缀，避免与档案页同屏 id 冲突）；颜色学生暖橙 vs 班均深蓝，对比鲜明。 */
+function profileDetailHTML(s,PFX){
+  PFX=PFX||"";
+  let h="";
   const q=EX().histQ[s.n];
   const dz=q&&q.z!=null&&s.z!=null?`<span class="tag-up" style="font-size:15px">${s.z>=q.z?"▲ +":"▼ "}${Math.abs(s.z-q.z).toFixed(1)}分</span>`:"";
   const dp=q&&q.r!=null&&s.r!=null?progTag(q.r-s.r):"";
@@ -3402,21 +3410,21 @@ function vProfile(){
   { const ev=examStuE(s.n), exs=EXAMS();
     if(ev.some(v=>v!=null)){
       const nodes=exs.map((e,i)=>{const v=ev[i];const st=(DATA.exams[e].students||[]).find(x=>x.n===s.n);const z=st&&st.z!=null?st.z:'—';let chg='';if(i>0&&ev[i-1]!=null&&v!=null){const r0=edgeRank(ev[i-1]),r1=edgeRank(v);chg=r1>r0?`<div class="et-chg up">▲ 进步</div>`:r1<r0?`<div class="et-chg dn">▼ 下滑</div>`:`<div class="et-chg">— 持平</div>`;}return `<div class="et-node"><div class="et-exam">${e}</div>${badge(v||'x')}<div class="et-z">${z}分</div>${chg}</div>`;}).join('<div class="et-arrow">→</div>');
-      h+=`<div class="card"><h3>🎯 达本轨迹</h3><div class="et-track">${nodes}</div><div class="note" style="margin-top:8px">节点为该生每场考试的<b>达本状态</b>（各场按当次本一/本科线判定）。▲进步=达本层级提升，▼下滑=下降。班内名次<b>统一按当前16班口径</b>（含高二四场，均在现班${stu().length}人内排名）。</div></div>`;
+      h+=`<div class="card"><h3>🎯 达本轨迹</h3><div class="et-track">${nodes}</div><div class="note" style="margin-top:8px">节点为该生每场考试的<b>达本状态</b>（各场按当次本一/本科线判定）。▲进步=达本层级提升，▼下滑=下降。班内名次<b>统一按当前${CLS.replace(/^高三|班$/g,"")}口径</b>（含高二四场，均在现班${stu().length}人内排名）。</div></div>`;
     }
   }
   const zrk=examStuRank(s.n),zgl=examStuL(s.n);
   if(zrk.some(v=>v!=null)){
     h+=`<div class="panel"><div class="panel-h"><span>${s.n} · 班内排名走势</span><span class="panel-tag">线越高=名次越前（进步↑）</span></div>
-      <div>${scCv("cvRank",172)}</div>${chartLegend([{name:"班内排名",color:"#c00000"}])}
+      <div>${scCv(PFX+"cvRank",172)}</div>${chartLegend([{name:"班内排名",color:"#c00000"}])}
       <div class="note" style="margin-top:2px">折线为该生<b>班级名次</b>（数字越小越好），<b>点旁数字=当次班内名次</b>：<b>名次 1 在最上方</b>，线往<b>上</b>走=名次提升（进步）👍。</div></div>`;
-    chartDraw("cvRank",{labels:EXAMS(),invertY:true,showVal:true,series:[{name:"班内排名",color:"#c00000",data:zrk}]},drawLineChart);
+    chartDraw(PFX+"cvRank",{labels:EXAMS(),invertY:true,showVal:true,series:[{name:"班内排名",color:"#c00000",data:zrk}]},drawLineChart);
   }
   if(zgl.some(v=>v!=null)){
     h+=`<div class="panel"><div class="panel-h"><span>${s.n} · 年级排名走势（理科名次）</span><span class="panel-tag">线越高=位次越前（进步↑）</span></div>
-      <div>${scCv("cvGrade",172)}</div>${chartLegend([{name:"年级排名",color:"#1e3a8a"}])}
+      <div>${scCv(PFX+"cvGrade",172)}</div>${chartLegend([{name:"年级排名",color:"#1e3a8a"}])}
       <div class="note" style="margin-top:2px">年级为<b>理科名次</b>（数百名量级），<b>点旁数字=当次年级名次</b>，<b>名次 1 在最上方</b>：线往<b>上</b>走=年级位次前移。</div></div>`;
-    chartDraw("cvGrade",{labels:EXAMS(),invertY:true,showVal:true,series:[{name:"年级排名",color:"#1e3a8a",data:zgl}]},drawLineChart);
+    chartDraw(PFX+"cvGrade",{labels:EXAMS(),invertY:true,showVal:true,series:[{name:"年级排名",color:"#1e3a8a",data:zgl}]},drawLineChart);
   }
   h+=`<div class="card"><h3>各科成绩（对比班级均分）</h3>`;
   SUBJ_SCORED.forEach(sub=>{
@@ -3445,11 +3453,11 @@ function vProfile(){
     const stuR=subs.map(x=>+(s.s[x]/FULL[x]*100).toFixed(1));
     const claR=subs.map(x=>+(EX().stats.subAvg[x]/FULL[x]*100).toFixed(1));
     h+=`<div class="panel"><div class="panel-h"><span>${s.n} · 学科得分率雷达</span><span class="panel-tag">得分率 %</span></div>
-      <canvas id="cvPR" class="chart" height="230" style="width:100%;height:230px"></canvas>${chartLegend([{name:s.n,color:"#6d28d9"},{name:"班级均分",color:"#1e3a8a"}])}</div>`;
-    chartDraw("cvPR",{labels:subs,max:100,series:[{name:s.n,color:"#6d28d9",fill:"rgba(109,40,217,.14)",data:stuR},{name:"班级均分",color:"#1e3a8a",fill:"rgba(30,58,138,.10)",data:claR}]},drawRadar);
+      <canvas id="${PFX}cvPR" class="chart" height="230" style="width:100%;height:230px"></canvas>${chartLegend([{name:s.n,color:"#ea580c"},{name:"班级均分",color:"#1d4ed8"}])}</div>`;
+    chartDraw(PFX+"cvPR",{labels:subs,max:100,series:[{name:s.n,color:"#ea580c",fill:"rgba(234,88,12,.16)",data:stuR},{name:"班级均分",color:"#1d4ed8",fill:"rgba(29,78,216,.12)",data:claR}]},drawRadar);
     const psubs=SUBJ_SCORED.filter(x=>examStuSubjRank(s.n,x).some(v=>v!=null));
     if(psubs.length){
-      h+=trendGrid(`${s.n} · 各科班内排名走势`, psubs.map(x=>({name:x,color:SCOL[x],data:examStuSubjRank(s.n,x)})), {id:"cvStuTrend",tag:`班内名次 · ${EXAMS().length}场`,cols:1,cellH:118,invertY:true,unit:"名",tags:psubs.map(x=>examStuSubjRank(s.n,x)),note:"线越高=名次越前（进步↑）；点旁数字=该科当次<b>班内名次</b>"});
+      h+=trendGrid(`${s.n} · 各科班内排名走势`, psubs.map(x=>({name:x,color:SCOL[x],data:examStuSubjRank(s.n,x)})), {id:PFX+"cvStuTrend",tag:`班内名次 · ${EXAMS().length}场`,cols:1,cellH:118,invertY:true,unit:"名",tags:psubs.map(x=>examStuSubjRank(s.n,x)),note:"线越高=名次越前（进步↑）；点旁数字=该科当次<b>班内名次</b>"});
     }
   }
   if(!PARENT)h+=localArchiveCard(s.n);
@@ -5150,19 +5158,14 @@ function chatScoreAnalysis(name){
   if(!priority.length&&subs.length)priority.push(subs.slice().sort((a,b)=>(a.rate||0)-(b.rate||0))[0]);
   const gapBk=(lineBk!=null&&s.z!=null)?+(lineBk-s.z).toFixed(1):null;
   const gapTk=(lineTk!=null&&s.z!=null)?+(lineTk-s.z).toFixed(1):null;
-  const subTxt=subs.slice().sort((a,b)=>(a.rate||0)-(b.rate||0)).map(x=>
-    `${x.sub}${x.v}分(${x.rate}%${x.diff!=null?`，${x.diff>=0?"高":"低"}班均${Math.abs(x.diff)}分`:""}${x.rank!=null?`，第${x.rank}名`:""}${x.delta!=null?`，较上次${x.delta>0?"+":""}${x.delta}`:""})`
-  ).join("；");
-  const strong=subs.filter(x=>x.rate>=70&&x.diff!=null&&x.diff>=0).map(x=>x.sub);
-  const low=subs.filter(x=>(x.diff!=null&&x.diff<-8)||(x.rate!=null&&x.rate<50)).map(x=>x.sub);
-  const mild=subs.filter(x=>x.diff!=null&&x.diff<-2&&x.diff>=-8).map(x=>x.sub);
   const lineTxt=[
     gapBk!=null?(gapBk>0?`距本科线${lineBk}差${gapBk}分`:`已过本科线${lineBk} ${Math.abs(gapBk)}分`):"",
     gapTk!=null?(gapTk>0?`距本一线${lineTk}差${gapTk}分`:`已过本一线${lineTk} ${Math.abs(gapTk)}分`):""
   ].filter(Boolean).join("；");
   const avgGap=(avg!=null&&s.z!=null)?+(s.z-avg).toFixed(1):null;
   const plan=chatScorePlan(name,{subs,gapBk,gapTk,lineBk,lineTk});
-  const text=`【成绩画像】本次综合${s.z}分，班级第${s.r}/${N}名${s.l!=null?`，年级第${s.l}名`:""}，${avgGap!=null?`班均${avg}，${avgGap>=0?"高":"低"}${Math.abs(avgGap)}分`:""}${lineTxt?`；${lineTxt}`:""}。近${trendN}次综合${trend}${dz!=null?`，较上次${dz>0?"+":""}${dz}分`:""}${dr!=null&&dr!=0?`，名次${dr>0?"退":"进"}${Math.abs(dr)}名`:""}${wave?`，波动±${wave}分`:""}。各科：${subTxt}${strong.length?`。强项${strong.join("、")}`:''}${low.length?`；明显短板${low.join("、")}`:''}${mild.length?`；相对薄弱${mild.join("、")}`:''}。`;
+  /* 各科明细已完整搬进谈心页画像（表格+雷达），文字稿不再重复罗列，避免教师现场念两遍。 */
+  const text=`【成绩画像】本次综合${s.z}分，班级第${s.r}/${N}名${s.l!=null?`，年级第${s.l}名`:""}，${avgGap!=null?`班均${avg}，${avgGap>=0?"高":"低"}${Math.abs(avgGap)}分`:""}${lineTxt?`；${lineTxt}`:""}。近${trendN}次综合${trend}${dz!=null?`，较上次${dz>0?"+":""}${dz}分`:""}${dr!=null&&dr!=0?`，名次${dr>0?"退":"进"}${Math.abs(dr)}名`:""}${wave?`，波动±${wave}分`:""}。各科分数与强弱见上方成绩画像。`;
   return {text,subs,priority,gapBk,gapTk,avgGap,wave,dz,dr,lineBk,lineTk,avg,plan};
 }
 /* 冲线提分方案：真实差值 + 按各科「现实可补空间」倒推目标分，不画饼。
@@ -5525,41 +5528,20 @@ function autoGrow(el){
     window.addEventListener("resize",()=>{if(document.activeElement===el)calc();});
   }
 }
-/* 谈心页可视化成绩画像：把「一生一档」的总分对比 + 各科明细 + 得分率雷达搬到谈心现场。
-   点「谈(填稿)」或选定姓名即显示，老师看着图谈；谈话稿文字照旧生成、照旧可导出。 */
-function chatProfileRadar(name){
-  const s=byN(name);if(!s||s.z==null)return null;
-  const subs=SUBJ_SCORED.filter(x=>s.s[x]!=null&&FULL[x]);
-  if(!subs.length)return null;
-  const savg=EX().stats&&EX().stats.subAvg||{};
-  return {labels:subs,max:100,series:[
-    {name:name,color:"#6d28d9",fill:"rgba(109,40,217,.14)",data:subs.map(x=>+(s.s[x]/FULL[x]*100).toFixed(1))},
-    {name:"班级均分",color:"#1e3a8a",fill:"rgba(30,58,138,.10)",data:subs.map(x=>+((savg[x]!=null?savg[x]:0)/FULL[x]*100).toFixed(1))}
-  ]};
-}
+/* 谈心页成绩画像：完整搬入「一生一档」，先看成绩再谈话。
+   与档案页共用 profileDetailHTML，仅图表 id 加 cp 前缀避免同屏冲突；不复制第二份代码。 */
 function chatProfileHTML(name){
   const s=byN(name);
   if(!s||s.z==null||!roster().includes(name))
-    return `<div class="empty" style="padding:18px 0">👆 输入或点选学生姓名，这里显示该生的总分对比、各科明细与得分率雷达</div>`;
-  const dg=profileDiag(s),q=EX().histQ[name],prev=prevExam()||CUR_EXAM;
-  const jump=(q&&q.r!=null&&s.r!=null)?q.r-s.r:null;
-  let h=`<div class="chat-pf" style="margin-top:10px">`;
-  h+=`<div class="card"><h3>${esc(name)} · 总分 / 班名对比</h3><div style="overflow-x:auto"><table><tr><th></th><th>总分</th><th>班名</th></tr>
-    <tr><td style="color:var(--mut)">${esc(prev)}</td><td>${q&&q.z!=null?q.z:"—"}</td><td>${q&&q.r!=null?q.r:"—"}</td></tr>
-    <tr><td style="color:var(--mut)">${esc(CUR_EXAM)}</td><td><b>${s.z}</b></td><td><b>${s.r}</b></td></tr></table></div>
-    ${jump!=null?`<p style="font-size:13px;margin-top:8px">班内名次${jump>0?`进步 <b class="tag-up">${jump} 名</b> 👏`:jump<0?`退步 <b class="tag-down">${-jump} 名</b>`:"持平"}</p>`:""}</div>`;
-  h+=subjDetailTable(s,dg.best,dg.worst);
-  const ro=chatProfileRadar(name);
-  if(ro)h+=`<div class="panel"><div class="panel-h"><span>${esc(name)} · 学科得分率雷达</span><span class="panel-tag">得分率 %</span></div>
-      <canvas id="cvChatPF" class="chart" height="230" style="width:100%;height:230px"></canvas>${chartLegend([{name:name,color:"#6d28d9"},{name:"班级均分",color:"#1e3a8a"}])}</div>`;
-  return h+`</div>`;
+    return `<div class="empty" style="padding:18px 0">👆 输入或点选学生姓名，这里显示该生的一生成档：总分/名次、达本轨迹、各科明细、雷达图、本机档案</div>`;
+  return `<div class="chat-pf" style="margin-top:10px">${profileDetailHTML(s,"cp")}</div>`;
 }
 function chatProfileRender(name){
   const box=document.getElementById('chatProfile');if(!box)return;
   CHAT_PROFILE_NAME=(name&&byN(name)&&roster().includes(name))?name:"";
   box.innerHTML=chatProfileHTML(CHAT_PROFILE_NAME);
-  const o=chatProfileRadar(CHAT_PROFILE_NAME),cv=document.getElementById('cvChatPF');
-  if(cv&&o)regDraw(cv,drawRadar,o);
+  /* 局部 innerHTML 不走整页 refresh，须手动把本轮注册的图表画出来 */
+  try{flushCharts(true);}catch(e){}
 }
 function chatProfileSync(){
   const el=document.getElementById('chatName');if(!el)return;
@@ -5605,7 +5587,6 @@ function vChat(){
   }
   h+=`</div>`;
   h+=`<div class="toolbar" style="margin-top:6px"><button class="act-btn" onclick="exportChat()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出Excel</span></button></div>`;
-  const _pro=chatProfileRadar(CHAT_PROFILE_NAME);if(_pro)chartDraw("cvChatPF",_pro,drawRadar);
   return h;
 }
 function chatAdd(){
