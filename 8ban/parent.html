@@ -1305,7 +1305,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="c896f63b";
+const BUILD="acd2affe";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -5031,6 +5031,7 @@ const CHAT_TYPES=["学习习惯","心理疏导","家校沟通","违纪教育","�
 let CHAT_VIEW='head';      // head=班主任(综合) | sub=任课(选科)
 let CHAT_SUB='物理';
 let CHAT_ROLL=0;           // 话术散列固定项：同一学生不同情况自动生成不同说法，不再提供手动换版
+let CHAT_PROFILE_NAME='';  // 谈心页可视化成绩画像：当前查看的学生（输入姓名 / 点「谈」时切换）
 /* 话术多样化：姓名+视角+考试场+已谈次数+手动换版数 做稳定散列，
    不同学生自然落到不同句式；同一人每次打开仍是同一版，不会乱跳。 */
 function chatSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
@@ -5048,7 +5049,9 @@ function chatRecommend(){
     if(sig.rollLeave>=2){score+=Math.min(30,sig.rollLeave*6);tags.push(["请假"+sig.rollLeave+"次","roll"]);}
     if(sig.disc){score+=Math.min(30,sig.disc*10);tags.push(["违纪"+sig.disc+"次","disc"]);}
     if(sig.recMiss>=2){score+=Math.min(24,sig.recMiss*5);tags.push(["抽背未过"+sig.recMiss+"次","rec"]);}
-    if(!sig.chatCnt&&score>0)score+=4;
+    /* 覆盖优先：从未谈过加权，近7天刚谈过降权，避免同几人反复霸占推荐位 */
+    if(!sig.chatCnt&&score>0)score+=12;
+    else if(sig.chatDays!=null&&sig.chatDays<=7)score=Math.max(0,score-25);
     if(CHAT_VIEW==='sub'){
       const sub=CHAT_SUB,v=s.s&&s.s[sub];if(v==null)return;
       const rate=v/FULL[sub],rm=rankMap(CUR_EXAM,sub),rr=rm[name],vN=Object.keys(rm).length||N;
@@ -5078,7 +5081,7 @@ function chatRecHTML(){
   const seg=`<div class="rec-seg"><button class="rs ${CHAT_VIEW==='head'?'on':''}" onclick="chatView('head')">👔 班主任</button><button class="rs ${CHAT_VIEW==='sub'?'on':''}" onclick="chatView('sub')">📚 任课老师</button></div>`;
   const subBar=CHAT_VIEW==='sub'?`<div class="rec-subs">${SUBJ_SCORED.map(sb=>`<span class="rsb ${CHAT_SUB===sb?'on':''}" onclick="chatSub('${sb}')">${sb}</span>`).join('')}</div>`:'';
   const body=!rec.rows.length?`<div class="empty">当前成绩信号下暂无显著预警 ✅</div>`:`<div class="rec-list">`+rec.rows.map(x=>`<div class="rec-row"><div class="rec-main" onclick="jumpStu('${esc(x.name)}')"><div class="rec-h"><b>${esc(x.name)}</b><span class="rec-mate">${esc(x.mate)}</span>${x.talk?`<span class="rec-talked">已谈${x.talk}次</span>`:''}</div><div class="rec-tags">${x.tags.map(t=>`<span class="rec-tag ${t[1]}">${esc(t[0])}</span>`).join('')}</div></div><button class="rec-btn" onclick="chatFill('${esc(x.name)}')">💬 谈(填稿)</button></div>`).join('')+`</div>`;
-  return `<div class="card rec-card"><h3>🎯 成绩预警 · 待谈推荐</h3><div class="note">依成绩信号（退步 / 临界 / 偏科 / 波动）＋本机记录（作业 / 考勤 / 违纪 / 抽背）排序 · 取最需关注 ${rec.rows.length} 人 · 点「谈(填稿)」自动生成个性化谈话稿并填入下方 · 改完点添加记录</div>${seg}${subBar}${body}</div>`;
+  return `<div class="card rec-card"><h3>🎯 成绩预警 · 待谈推荐</h3><div class="note">依成绩信号（退步 / 临界 / 偏科 / 波动）＋本机记录（作业 / 请假 / 违纪 / 抽背）排序 · 未谈过优先、7天内刚谈过靠后 · 取最需关注 ${rec.rows.length} 人 · 点「谈(填稿)」自动生成个性化谈话稿并填入下方 · 改完点添加记录</div>${seg}${subBar}${body}</div>`;
 }
 function chatView(v){CHAT_VIEW=v;refresh();}
 function chatSub(s){CHAT_SUB=s;refresh();}
@@ -5088,7 +5091,7 @@ function chatLocalSignals(name){
   const o={hwMiss:0,hwLast:"",hwSubs:{},ptSum:0,ptBad:0,ptGood:0,
     rollLate:0,rollAbsent:0,rollLeave:0,disc:0,discLast:"",
     recMiss:0,recLast:"",recSubs:{},pyPlus:0,pyMinus:0,pyNote:"",
-    chatCnt:0,chatFollow:0,chatLast:"",boarder:false,tags:[]};
+    chatCnt:0,chatFollow:0,chatLast:"",chatDays:null,boarder:false,tags:[]};
   try{
     o.boarder=(DATA.meta.boarders||[]).includes(name);
     LS("g8_hw",[]).forEach(h=>{
@@ -5110,7 +5113,11 @@ function chatLocalSignals(name){
     });
     const P=LS("g8_py",{})[name]||{};o.pyPlus=P.peiyou||0;o.pyMinus=P.bucha||0;o.pyNote=P.note||"";
     const CH=LS("g8_chat",[]).filter(c=>c.name===name);o.chatCnt=CH.length;o.chatFollow=CH.filter(c=>c.follow).length;
-    if(CH.length)o.chatLast=CH[CH.length-1].text||"";
+    if(CH.length){
+      o.chatLast=CH[CH.length-1].text||"";
+      const d=CH[CH.length-1].date,t=d?new Date(d).getTime():NaN;
+      if(!isNaN(t))o.chatDays=Math.max(0,Math.floor((Date.now()-t)/864e5));
+    }
   }catch(e){}
   if(o.hwMiss)o.tags.push(["作业未交"+o.hwMiss+"次","hw"]);
   if(o.rollLeave)o.tags.push(["请假"+o.rollLeave+"次","roll"]);
@@ -5125,6 +5132,7 @@ function chatScoreAnalysis(name){
   const zs=examStuZ(name),rs=examStuRank(name);
   const zsOk=zs.filter(x=>x!=null&&!isNaN(x)),wave=zsOk.length>=2?Math.round(std(zsOk)):0;
   const trend=zs.slice(-3).map(x=>x==null?"—":x).join("→");
+  const trendN=zs.slice(-3).filter(x=>x!=null).length;
   const dz=(zs[k-1]!=null&&zs[k-2]!=null)?+(zs[k-1]-zs[k-2]).toFixed(1):null;
   const dr=(rs[k-1]!=null&&rs[k-2]!=null)?(rs[k-1]-rs[k-2]):null;
   const subs=SUBJ_SCORED.map(sb=>{
@@ -5154,7 +5162,7 @@ function chatScoreAnalysis(name){
   ].filter(Boolean).join("；");
   const avgGap=(avg!=null&&s.z!=null)?+(s.z-avg).toFixed(1):null;
   const plan=chatScorePlan(name,{subs,gapBk,gapTk,lineBk,lineTk});
-  const text=`【成绩画像】本次综合${s.z}分，班级第${s.r}/${N}名${s.l!=null?`，年级第${s.l}名`:""}，${avgGap!=null?`班均${avg}，${avgGap>=0?"高":"低"}${Math.abs(avgGap)}分`:""}${lineTxt?`；${lineTxt}`:""}。近${zsOk.length}次综合${trend}${dz!=null?`，较上次${dz>0?"+":""}${dz}分`:""}${dr!=null?`，名次${dr>0?"退":"进"}${Math.abs(dr)}名`:""}${wave?`，波动±${wave}分`:""}。各科：${subTxt}${strong.length?`。强项${strong.join("、")}`:''}${low.length?`；明显短板${low.join("、")}`:''}${mild.length?`；相对薄弱${mild.join("、")}`:''}。`;
+  const text=`【成绩画像】本次综合${s.z}分，班级第${s.r}/${N}名${s.l!=null?`，年级第${s.l}名`:""}，${avgGap!=null?`班均${avg}，${avgGap>=0?"高":"低"}${Math.abs(avgGap)}分`:""}${lineTxt?`；${lineTxt}`:""}。近${trendN}次综合${trend}${dz!=null?`，较上次${dz>0?"+":""}${dz}分`:""}${dr!=null&&dr!=0?`，名次${dr>0?"退":"进"}${Math.abs(dr)}名`:""}${wave?`，波动±${wave}分`:""}。各科：${subTxt}${strong.length?`。强项${strong.join("、")}`:''}${low.length?`；明显短板${low.join("、")}`:''}${mild.length?`；相对薄弱${mild.join("、")}`:''}。`;
   return {text,subs,priority,gapBk,gapTk,avgGap,wave,dz,dr,lineBk,lineTk,avg,plan};
 }
 /* 冲线提分方案：真实差值 + 按各科「现实可补空间」倒推目标分，不画饼。
@@ -5179,28 +5187,37 @@ function chatScorePlan(name,an){
     if(x.rate!=null&&x.rate<45)space=Math.min(head,Math.max(space,8));
     if(x.diff!=null&&x.diff>=0)space=Math.min(space,6);
     return {sub:x.sub,v:x.v,diff:x.diff,rate:x.rate,best,space};
-  }).filter(x=>x.space>=2&&x.v!=null);
+  }).filter(x=>x.space>=1&&x.v!=null);
   if(!subj.length)return null;
   subj.sort((a,b)=>(b.space-a.space)||((a.rate||100)-(b.rate||100))||((a.diff||0)-(b.diff||0)));
   const picks=[];let left=gap;
   for(const it of subj.slice(0,4)){
-    if(left<2)break;
+    if(left<1)break;
     const give=Math.min(it.space,left);
-    if(give<2)break;
+    if(give<1)break;
     picks.push({sub:it.sub,v:it.v,diff:it.diff,best:it.best,gain:give,next:+(it.v+give).toFixed(1),space:it.space});
     left=+(left-give).toFixed(1);
   }
   const sumGain=+(picks.reduce((a,p)=>a+p.gain,0)).toFixed(1);
   const txt=picks.map(p=>{
     let why="把基础分拿稳";
-    if(p.diff!=null&&p.diff<=-6&&p.gain<=Math.abs(p.diff)*0.85)why=`先追班均差的${Math.abs(p.diff)}分`;
+    if(gap<=2&&p.gain<=2)why="再拿这几分就够线";
+    else if(p.diff!=null&&p.diff<=-6&&p.gain<=Math.abs(p.diff)*0.85)why=`先追班均差的${Math.abs(p.diff)}分`;
     else if(p.best!=null&&p.best-p.v>=p.gain)why=`你考过${Math.round(p.best)}分，先拿回丢掉的`;
     else if(p.rate!=null&&p.rate<50)why="低分题空间大，先把会的做对";
     return `${p.sub}${p.v}→${p.next}（+${p.gain}，${why}）`;
   }).join("、");
   const lead=picks[0]?picks[0].sub:"弱科";
+  const hasWeak=(an.subs||[]).some(x=>(x.diff!=null&&x.diff<-2)||(x.rate!=null&&x.rate<55));
   let text;
-  if(gap<=0)text=`【冲线方案】综合${z}分已站上${targetName}，下一步稳住${lead}，别让成绩掉回去。`;
+  /* 边界：gap>0 但没有任何科目有可补空间(picks空)时，不能写「最划算的是：；合计+0分」这种空方案 */
+  if(!picks.length&&gap>0){
+    const weakest=(an.subs||[]).slice().sort((a,b)=>(a.rate||0)-(b.rate||0))[0];
+    text=`【冲线方案】${targetName}${target}，现在差${gap}分；当前各科分数的可补空间都很小，一次性补齐不现实。先把${weakest?weakest.sub:"最弱的一科"}的基础题做对、减少无谓失分，一科一科慢慢追，别想着一步到位。`;
+  }
+  else if(gap<=0)text=hasWeak
+    ?`【冲线方案】综合${z}分已站上${targetName}，下一步稳住${lead}，别让成绩掉回去。`
+    :`【冲线方案】综合${z}分已站上${targetName}，各科没有明显短板，下一步是把强项拉得更稳，冲更高目标。`;
   else if(left<=0.5)text=`【冲线方案】${targetName}${target}，现在差${gap}分。按各科可补空间这样分：${txt}；${picks.length}科按目标补齐合计+${sumGain}分，正好够到${targetName}。先盯${lead}这一科，把最容易拿的分拿到手。`;
   else text=`【冲线方案】${targetName}${target}，现在差${gap}分。按各科现实空间，最划算的是：${txt}；合计+${sumGain}分。先把这${sumGain}分拿到，距${targetName}还差${Math.max(0,+(gap-sumGain).toFixed(1))}分，下一阶段再补其余科目，分步冲线。`;
   /* 提醒：空间用满仍不足时如实写，不画饼；差距很大时先立第一阶段目标 */
@@ -5216,10 +5233,11 @@ function chatDraft(name,row){
   const seed=chatSeed(name+"|"+CHAT_VIEW+"|"+CHAT_SUB+"|"+CUR_EXAM+"|"+sig.chatCnt+"|"+CHAT_ROLL);
   const pick=(arr,i)=>chatPick(arr,seed,i);
   const ranked=(s.s?Object.entries(s.s).filter(([k2,v])=>v!=null&&FULL[k2]).map(([sub,v])=>({sub,v,rt:v/FULL[sub]})).sort((a,b)=>a.rt-b.rt):[]);
-  /* 强项按真实相对优势选：得分率≥60%且不低于班均，再看班内名次；没有就退到得分率最高一科 */
+  /* 强项按真实相对优势选：高于班均＋得分率≥60%＋班内名次靠前；没达标则退到名次最靠前的一科。
+     不按 diff 绝对值选——高分学生 diff 大只是因卷子难，低分科也可能 diff 最大，会误判成强项。 */
   const relGood=an.subs.filter(x=>x.rate>=60&&x.diff!=null&&x.diff>=0)
-    .sort((a,b)=>(b.rate-a.rate)||((a.rank||999)-(b.rank||999)))[0];
-  const goodSub=relGood||an.subs.slice().sort((a,b)=>((b.diff||0)-(a.diff||0))||((b.rate||0)-(a.rate||0)))[0]||null;
+    .sort((a,b)=>((a.rank||999)-(b.rank||999))||((b.rate-a.rate)))[0];
+  const goodSub=relGood||an.subs.slice().sort((a,b)=>((a.rank||999)-(b.rank||999))||((b.rate||0)-(a.rate||0)))[0]||null;
   const weakSubs=ranked.filter(x=>x.rt<0.66).slice(0,2);
   const tg=tgtOf(name);
   const ranks=examStuRank(name),zs=examStuZ(name);
@@ -5231,13 +5249,23 @@ function chatDraft(name,row){
   if(sig.chatCnt){
     const last=sig.chatLast.length>26?sig.chatLast.slice(0,26)+"…":sig.chatLast;
     const key=last||"先稳住状态";
-    review=pick([
-      `上次我们聊到「${key}」，这次先看有没有做到。`,
-      `还记得上次说的「${key}」吗？这次先对对账。`,
-      `从上次「${key}」到现在，我们先看看变化。`,
-      `上次留下的「${key}」，这次该有回音了。`,
-      `先把上次的「${key}」接上，再谈这次。`
-    ],4);
+    if(sig.chatFollow){
+      /* 待回访：先把上次的约定摆到最前面明确回账，不能只靠一句「聊到」带过 */
+      review=pick([
+        `上次谈完标了回访——「${key}」，这次先对账：做到了没有？`,
+        `有一条回访没销：上次约定「${key}」，先看落实得怎么样。`,
+        `上次留下的「${key}」还挂着回访，今天头一件就是回看这件事。`,
+        `先把回访还上：上次说的「${key}」，这次得有个说法。`
+      ],4);
+    }else{
+      review=pick([
+        `上次我们聊到「${key}」，这次先看有没有做到。`,
+        `还记得上次说的「${key}」吗？这次先对对账。`,
+        `从上次「${key}」到现在，我们先看看变化。`,
+        `上次留下的「${key}」，这次该有回音了。`,
+        `先把上次的「${key}」接上，再谈这次。`
+      ],4);
+    }
   }
   if(CHAT_VIEW==='sub'){
     const sub=CHAT_SUB,v=s.s?.[sub],rt=pct(v,sub),rts=examStuRate(name,sub).filter(x=>x!=null);
@@ -5246,6 +5274,8 @@ function chatDraft(name,row){
     const subWave=rts.length>=2?Math.round(std(rts)):0;
     const avgSub=(EX().stats&&EX().stats.subAvg&&EX().stats.subAvg[sub])||null;
     const gap=avgSub!=null&&v!=null?avgSub-v:null;
+    /* 目标分与冲线方案同源，提前算一次供问题段和收尾共用 */
+    const planP=(an.plan&&an.plan.picks||[]).find(p=>p.sub===CHAT_SUB);
     if(goodSub&&goodSub.sub===sub&&rt!=null)good+=pick([
       `${sub}是你的强项（${v}分，得分率${rt}%），说明这门课你学得进去。`,
       `${sub}这次${v}分、得分率${rt}%，是你手里最稳的一张牌。`,
@@ -5268,8 +5298,10 @@ function chatDraft(name,row){
       `住校的好处是晚上有整段时间，${sub}最需要的就是这种连续劲。`,
       `你在校住，晚自习别只顾赶作业，${sub}得专门留一块时间。`
     ],2);
-    /* 该科分数/班均差在【画像】里、退步与波动在走势里，问题段只留本机记录 */
-    if(rt!=null&&rt<60)problems.push(`${sub}只有${v}分、得分率${rt}%${gap>0?`，比班均低${gap.toFixed(0)}分`:""}`);
+    /* 分数/班均差/退步/波动已在【画像】与【冲线作用】写全，问题段不再复读，
+       改为一句「离目标还差多少」的量化前瞻 + 本机行为记录 */
+    if(planP&&v!=null)problems.push(`按冲线目标${sub}还差${+(planP.next-v).toFixed(1)}分`);
+    else if(rt!=null&&rt<60)problems.push(`${sub}离及格线还差${+(FULL[sub]*0.6-v).toFixed(0)}分`);
     const hwN=sig.hwSubs[sub]||0,recN=sig.recSubs[sub]||0;
     if(hwN)problems.push(`本机记录里${sub}作业有${hwN}次没交${sig.hwLast?`（最近${sig.hwLast}）`:""}`);
     if(recN)problems.push(`${sub}抽背有${recN}次没过`);
@@ -5307,10 +5339,12 @@ function chatDraft(name,row){
       `有不会的当天来问，别攒到周末`
     ],12));
     const sx=an.subs.find(y=>y.sub===CHAT_SUB);
-    const tgtRt=rt!=null?Math.min(100,+rt+10):null;
+    /* 目标分直接取冲线方案该科的绝对分，与【冲线作用】同源；不用「得分率+10%/追回上次N分」——
+       前者跨满分150/100科不可比，后者把历史最高分当本次目标会画饼。planP 已在上方算好。 */
+    const tgtScore=planP?planP.next:(v!=null?Math.min(FULL[sub],+(v+Math.max(3,Math.round(FULL[sub]*0.06))).toFixed(1)):null);
     const tgtRank=sr!=null?Math.max(1,sr-Math.max(2,Math.round(N*0.03))):null;
-    const subCore=`${sub}下次冲${tgtRt!=null?tgtRt+"%得分率":"及格线"}${tgtRank?`、进第${tgtRank}名`:""}；`+
-      (sx&&sx.delta<0?`先追回上次的${Math.abs(sx.delta)}分。`:sx&&sx.diff<0?`先追班均${Math.abs(sx.diff)}分。`:`稳住优势再往上。`);
+    const subCore=`${sub}下次冲${tgtScore!=null?tgtScore+"分":"及格线"}${tgtRank?`、进第${tgtRank}名`:""}；`+
+      (planP?`这是总分冲${an.plan.targetName}要补的${planP.gain}分。`:sx&&sx.diff<0?`先把班均差的${Math.abs(sx.diff)}分追回一半。`:`稳住优势再往上。`);
     goal=pick([
       `${subCore}老师陪你一步步补。`,
       `${subCore}我们不贪多，先做到这一条。`,
@@ -5326,14 +5360,23 @@ function chatDraft(name,row){
       `把成绩摊开看`,
       `这次成绩单上`
     ],1);
-    /* 分数/名次/强科细节全在【成绩画像】，开场只点一句定调，不重复报数 */
-    if(goodSub)good+=pick([
-      `，${goodSub.sub}这块撑得住，是你的底气。`,
-      `，${goodSub.sub}拿得出手，别丢掉。`,
-      `，${goodSub.sub}稳住了，说明你学得会。`,
-      `，${goodSub.sub}是你最可靠的一科。`,
-      `，${goodSub.sub}能撑住局面，这点要肯定。`
-    ],2);
+    /* 分数/名次/强科细节全在【成绩画像】，开场只点一句定调，不重复报数；
+       强项措辞按真实强度分级：尖子生说「保持优势」、普通人说「学得会」，不用同一套话 */
+    if(goodSub){
+      const strongTop=goodSub.rank!=null&&N&&goodSub.rank<=Math.max(3,Math.round(N*0.1));
+      const praise=strongTop?[
+        `，${goodSub.sub}班内第${goodSub.rank}，这是你的招牌，接着稳住。`,
+        `，${goodSub.sub}排第${goodSub.rank}，优势摆在那，别丢。`,
+        `，${goodSub.sub}是你的强项，保持住就是底气。`,
+        `，${goodSub.sub}这块领先明显，接着往下走。`
+      ]:[
+        `，${goodSub.sub}这块撑得住，是你的底气。`,
+        `，${goodSub.sub}稳住了，说明你学得会。`,
+        `，${goodSub.sub}是你最可靠的一科。`,
+        `，${goodSub.sub}能撑住局面，这点要肯定。`
+      ];
+      good+=pick(praise,2);
+    }
     else good+="。";
     if(sig.hwMiss===0&&LS("g8_hw",[]).length)good+=pick([
       `本机作业记录里你都能按时交，这点做得稳。`,
@@ -5341,8 +5384,14 @@ function chatDraft(name,row){
       `最近作业都能交齐，这份稳定值得保留。`
     ],3);
     /* 退步/波动/后段/短板在画像里已有真实数字，问题段只留画像没写的行为信号 */
-    if(tg&&tg.yi)problems.push(`本一目标生，离目标线还有差距`);
-    else if(tg&&tg.ben)problems.push(`本科目标生，还能再往上顶一截`);
+    /* 目标生口径按真实达线情况：已过线的说「守住」而非「有差距」，未过线才说差多少 */
+    const tkNow=(EX().stats&&EX().stats.lineTk),bkNow=(EX().stats&&EX().stats.lineBk);
+    const overTk=tkNow!=null&&s.z!=null&&s.z>=tkNow,overBk=bkNow!=null&&s.z!=null&&s.z>=bkNow;
+    if(tg&&tg.yi){
+      problems.push(overTk?`本一目标生，已过本一线${+(s.z-tkNow).toFixed(1)}分，接下来是稳住再往上`:`本一目标生，距本一线还差${+(tkNow-s.z).toFixed(1)}分`);
+    }else if(tg&&tg.ben){
+      problems.push(overBk?`本科目标生，已过本科线，接着冲本一`:`本科目标生，距本科线还差${+(bkNow-s.z).toFixed(1)}分`);
+    }
     if(sig.hwMiss)problems.push(`作业记录里有${sig.hwMiss}次未交${sig.hwLast?`（最近${sig.hwLast}）`:""}`);
     if(sig.rollLeave)problems.push(`本月有${sig.rollLeave}次请假记录`);
     if(sig.disc)problems.push(`有${sig.disc}次违纪记录${sig.discLast?`（最近${sig.discLast}）`:""}`);
@@ -5355,19 +5404,27 @@ function chatDraft(name,row){
       `每天留20分钟给自己对账：今天哪里丢分，为什么丢`,
       `先不急着加难题，把每天的学习闭环做完整`
     ],8));
-    /* 措施目标分与【冲线方案】同源：同一篇稿子不能出现两套目标数字 */
+    /* 措施目标分与【冲线方案】同源：只有方案里的科给具体目标分，
+       方案外的 priority 科只给定性做法，避免一篇稿子出现两套目标分让老师学生困惑 */
     const planBySub={};(an.plan&&an.plan.picks||[]).forEach(p=>planBySub[p.sub]=p);
     an.priority.filter(Boolean).forEach((x,i)=>{
       const pp=planBySub[x.sub];
-      const inc=pp?pp.gain:Math.max(3,Math.round(Math.abs(x.diff||0)*0.35));
-      const tgt=pp?pp.next:Math.min(FULL[x.sub],Math.round(x.v+inc));
       const way=x.rate<45?"先回课本弄懂概念和例题":(x.delta!=null&&x.delta<0?"把错题按错因重做一遍":"限时练基础题保住得分");
-      acts.push(pick([
-        `${x.sub}按「${way}」补，下次目标${tgt}分（+${inc}）`,
-        `${x.sub}距班均${Math.abs(x.diff||0)}分，先追回一半：${way}，目标${tgt}分`,
-        `${x.sub}先${way}，下次冲${tgt}分，这块是提总分最快的地方`,
-        `${x.sub}连做两周：${way}，目标${tgt}分；别贪难题，先把该拿的分拿稳`
-      ],9+i));
+      if(pp){
+        acts.push(pick([
+          `${x.sub}按「${way}」补，下次目标${pp.next}分（+${pp.gain}）`,
+          `${x.sub}按方案冲到${pp.next}分：${way}，把该拿的分拿稳`,
+          `${x.sub}下次冲${pp.next}分：${way}，这块是提总分最快的地方`,
+          `${x.sub}连做两周：${way}，目标${pp.next}分；别贪难题`
+        ],9+i));
+      }else{
+        /* 不在冲线方案里：不给具体目标分，只写做法 */
+        acts.push(pick([
+          `${x.sub}${way}，把这块慢慢补起来`,
+          `${x.sub}先${way}，这周把基础打实`,
+          `${x.sub}按「${way}」走，不用急，先把会的做对`
+        ],9+i));
+      }
     });
     /* 行为信号合并成一条，避免作业/考勤/违纪/抽背各占一段 */
     const behave=[];
@@ -5386,12 +5443,16 @@ function chatDraft(name,row){
       `这周先约一次短聊，只盯两件小事，下周我们对结果`,
       `一周给我一次反馈，哪怕只说一句「哪科还是卡」，我们就能调方向`
     ],15));
-    /* 收尾压成一句：名次目标 + 冲线一句话，不重复方案里的科目详情 */
+    /* 收尾压成一句：名次目标 + 冲线一句话，不重复方案里的科目详情。
+       尖子生(前5%)没有「往前挪」的空间，改为守住领先；原先 tg?/ : 两分支相同是死代码 */
     const up=Math.max(2,Math.round(N*0.03));
-    const core=tg?`下次往前挪${up}名，`:`下次往前挪${up}名，`;
-    const lineCore=an.plan&&an.plan.gap>0
+    const isTop=s.r!=null&&s.r<=Math.max(3,Math.round(N*0.05));
+    const core=isTop?`守住现在的${s.r==1?"第一":"第"+s.r}位置，`:`下次往前挪${up}名，`;
+    const lineCore=an.plan&&an.plan.gap>0&&an.plan.picks.length
       ?`按方案${an.plan.picks.length}科补${an.plan.sumGain}分${an.plan.left<=0.5?"就够到"+an.plan.targetName:"先把差距压下来"}`
-      :an.gapBk>0?`先冲本科线，还差${an.gapBk}分`:an.gapTk>0?`本一线还差${an.gapTk}分`:`已站上线，稳住再往上走`;
+      :an.plan&&an.plan.gap>0
+        ?`离${an.plan.targetName}还差${an.plan.gap}分，一科科慢慢追`
+        :an.gapBk>0?`先冲本科线，还差${an.gapBk}分`:an.gapTk>0?`本一线还差${an.gapTk}分`:`已站上线，稳住再往上走`;
     goal=pick([
       `${core}${lineCore}，我下周看你。`,
       `${core}${lineCore}；按节奏走，变化会出来。`,
@@ -5418,7 +5479,8 @@ function chatDraft(name,row){
     const x=an.subs.find(y=>y.sub===CHAT_SUB),hist=examStuSubj(name,CHAT_SUB);
     if(!x)return an.text+(an.plan?an.plan.text:"");
     const tr=hist.slice(-3).map(v=>v==null?"—":v).join("→");
-    let txt=`【${CHAT_SUB}画像】${x.v}分、得分率${x.rate}%${x.savg!=null?`，班均${x.savg}，${x.diff>=0?"高":"低"}${Math.abs(x.diff)}分`:""}${x.rank!=null?`，班内第${x.rank}名`:""}${x.delta!=null?`，较上次${x.delta>0?"+":""}${x.delta}分`:""}；近${hist.filter(v=>v!=null).length}次${tr}。`;
+    const trN=hist.slice(-3).filter(v=>v!=null).length;
+    let txt=`【${CHAT_SUB}画像】${x.v}分、得分率${x.rate}%${x.savg!=null?`，班均${x.savg}，${x.diff>=0?"高":"低"}${Math.abs(x.diff)}分`:""}${x.rank!=null?`，班内第${x.rank}名`:""}${x.delta!=null?`，较上次${x.delta>0?"+":""}${x.delta}分`:""}；近${trN}次${tr}。`;
     if(an.plan&&an.plan.gap>0){
       const p=an.plan.picks&&an.plan.picks.find(y=>y.sub===CHAT_SUB);
       txt+=p?`【冲线作用】这次总分距${an.plan.targetName}还差${an.plan.gap}分；${CHAT_SUB}提到${p.next}分（+${p.gain}）就能补上其中${p.gain}分，是提分路线里的一块。`:
@@ -5431,10 +5493,18 @@ function chatDraft(name,row){
 }
 function chatFill(name){
   const el=document.getElementById("chatName");if(el)el.value=name;
+  chatProfileRender(name);
   const t=document.getElementById("chatText");
   const row=(typeof chatRecommend==='function')?chatRecommend().rows.find(r=>r.name===name):null;
   const draft=chatDraft(name,row);
-  if(t){if(draft)t.value=draft;t.focus();autoGrow(t);}
+  if(t){
+    if(draft)t.value=draft;
+    t.focus();autoGrow(t);
+    /* 光标与滚动归到开头：手机软键盘弹起时第一眼看到稿子首句，不是尾巴 */
+    try{t.setSelectionRange(0,0);}catch(e){}
+    t.scrollTop=0;
+    requestAnimationFrame(()=>{t.setSelectionRange(0,0);t.scrollTop=0;});
+  }
   const ty=document.getElementById("chatType");
   if(ty&&draft){
     const want=(CHAT_VIEW==='sub')?"学习习惯":(row&&row.tags&&row.tags.some(x=>x[1]==='edge')?"目标激励":"学习习惯");
@@ -5455,15 +5525,57 @@ function autoGrow(el){
     window.addEventListener("resize",()=>{if(document.activeElement===el)calc();});
   }
 }
+/* 谈心页可视化成绩画像：把「一生一档」的总分对比 + 各科明细 + 得分率雷达搬到谈心现场。
+   点「谈(填稿)」或选定姓名即显示，老师看着图谈；谈话稿文字照旧生成、照旧可导出。 */
+function chatProfileRadar(name){
+  const s=byN(name);if(!s||s.z==null)return null;
+  const subs=SUBJ_SCORED.filter(x=>s.s[x]!=null&&FULL[x]);
+  if(!subs.length)return null;
+  const savg=EX().stats&&EX().stats.subAvg||{};
+  return {labels:subs,max:100,series:[
+    {name:name,color:"#6d28d9",fill:"rgba(109,40,217,.14)",data:subs.map(x=>+(s.s[x]/FULL[x]*100).toFixed(1))},
+    {name:"班级均分",color:"#1e3a8a",fill:"rgba(30,58,138,.10)",data:subs.map(x=>+((savg[x]!=null?savg[x]:0)/FULL[x]*100).toFixed(1))}
+  ]};
+}
+function chatProfileHTML(name){
+  const s=byN(name);
+  if(!s||s.z==null||!roster().includes(name))
+    return `<div class="empty" style="padding:18px 0">👆 输入或点选学生姓名，这里显示该生的总分对比、各科明细与得分率雷达</div>`;
+  const dg=profileDiag(s),q=EX().histQ[name],prev=prevExam()||CUR_EXAM;
+  const jump=(q&&q.r!=null&&s.r!=null)?q.r-s.r:null;
+  let h=`<div class="chat-pf" style="margin-top:10px">`;
+  h+=`<div class="card"><h3>${esc(name)} · 总分 / 班名对比</h3><div style="overflow-x:auto"><table><tr><th></th><th>总分</th><th>班名</th></tr>
+    <tr><td style="color:var(--mut)">${esc(prev)}</td><td>${q&&q.z!=null?q.z:"—"}</td><td>${q&&q.r!=null?q.r:"—"}</td></tr>
+    <tr><td style="color:var(--mut)">${esc(CUR_EXAM)}</td><td><b>${s.z}</b></td><td><b>${s.r}</b></td></tr></table></div>
+    ${jump!=null?`<p style="font-size:13px;margin-top:8px">班内名次${jump>0?`进步 <b class="tag-up">${jump} 名</b> 👏`:jump<0?`退步 <b class="tag-down">${-jump} 名</b>`:"持平"}</p>`:""}</div>`;
+  h+=subjDetailTable(s,dg.best,dg.worst);
+  const ro=chatProfileRadar(name);
+  if(ro)h+=`<div class="panel"><div class="panel-h"><span>${esc(name)} · 学科得分率雷达</span><span class="panel-tag">得分率 %</span></div>
+      <canvas id="cvChatPF" class="chart" height="230" style="width:100%;height:230px"></canvas>${chartLegend([{name:name,color:"#6d28d9"},{name:"班级均分",color:"#1e3a8a"}])}</div>`;
+  return h+`</div>`;
+}
+function chatProfileRender(name){
+  const box=document.getElementById('chatProfile');if(!box)return;
+  CHAT_PROFILE_NAME=(name&&byN(name)&&roster().includes(name))?name:"";
+  box.innerHTML=chatProfileHTML(CHAT_PROFILE_NAME);
+  const o=chatProfileRadar(CHAT_PROFILE_NAME),cv=document.getElementById('cvChatPF');
+  if(cv&&o)regDraw(cv,drawRadar,o);
+}
+function chatProfileSync(){
+  const el=document.getElementById('chatName');if(!el)return;
+  const n=el.value.trim();
+  if(n&&n!==CHAT_PROFILE_NAME&&byN(n)&&roster().includes(n))chatProfileRender(n);
+}
 function vChat(){
   const CH=LS("g8_chat",[]);
   const names=roster();
   let h=chatRecHTML();
   h+=`<div class="card"><h3>💬 谈心谈话记录</h3>    <div class="toolbar">
       <input class="sel" type="date" id="chatDate" value="${todayStr()}">
-      <input class="sel" id="chatName" list="stul2" placeholder="学生姓名">
+      <input class="sel" id="chatName" list="stul2" placeholder="学生姓名" oninput="chatProfileSync()" onchange="chatProfileSync()">
       <datalist id="stul2">${names.map(n=>`<option value="${n}">`).join("")}</datalist>
     </div>
+    <div id="chatProfile">${chatProfileHTML(CHAT_PROFILE_NAME)}</div>
     <div class="toolbar">
       <select class="sel" id="chatType">${CHAT_TYPES.map(t=>`<option>${t}</option>`).join("")}</select>
       <label class="sel" style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:0;min-width:96px"><input type="checkbox" id="chatFollow"> 需回访</label>
@@ -5493,6 +5605,7 @@ function vChat(){
   }
   h+=`</div>`;
   h+=`<div class="toolbar" style="margin-top:6px"><button class="act-btn" onclick="exportChat()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出Excel</span></button></div>`;
+  const _pro=chatProfileRadar(CHAT_PROFILE_NAME);if(_pro)chartDraw("cvChatPF",_pro,drawRadar);
   return h;
 }
 function chatAdd(){
