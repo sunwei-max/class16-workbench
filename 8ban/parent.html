@@ -1318,7 +1318,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="32183d13";
+const BUILD="7e966863";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -1883,7 +1883,9 @@ function boot(){
     if(/^[1-9]$/.test(e.key)){const v=TAB_KEYS[+e.key-1];if(v){e.preventDefault();go(v);}}
   });
   /* 注册 Service Worker：首次加载后离线可用（不依赖网络）；部署后自动拉取最新版并在接管时刷新，避免旧缓存导致"刷新也看不到更新"。
-     ⚠️ 首次加载优化(2026-12-12)：注册前若本页尚未被任何 SW 控制(hadController=false)，说明是全新访问/清缓存后的首次安装——
+     ⚠️ 加载优化(2026-12-12 两轮)：① SW fetch 改缓存优先(命中即返回/零网络)，日常打开秒开，只有版本更新才回源一次——
+        网络优先+no-cache 会让每次打开都强制回源 GitHub，国内 6~7KB/s 下就是"加载太慢"的真因。
+        ② 注册前若本页尚未被任何 SW 控制(hadController=false)，说明是全新访问/清缓存后的首次安装——
         此时 activate 的 clients.claim() 也会触发 controllerchange，若照旧 reload 会把 1.3MB 页面再下一遍(弱网肉眼可见两次骨架屏)。
         首次安装时页面本身就是最新内容、无需 reload；只有旧页面被新版 SW 接管(hadController=true)才 reload 以加载新版本。
      reload 前先捕获未保存草稿（作业/积分/谈话/备忘等草稿只在 DOM 里），reload 后 boot() 恢复，避免新版本上线时老师正在输入的内容凭空消失。 */
