@@ -1318,7 +1318,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="d6acdc1c";
+const BUILD="9998491b";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -4515,6 +4515,7 @@ function vRoll(){
   const SYNC_URL=LS("g16_sync_url","")||"", SYNC_AUTO=LS("g16_sync_auto","1")!=="0", SYNC_T=LS("g16_sync_t","")||"", SYNC_MODE=LS("g16_sync_mode","manual");
   const SYNC_TA_ATTR=SYNC_MODE==='auto'?'readonly style="width:100%;min-height:48px;resize:vertical;background:#eef2ff;color:#3730a3;font-weight:600"':'style="width:100%;min-height:48px;resize:vertical"';
   const SYNC_TA_VAL=SYNC_MODE==='auto'?SYNC_autoText():SYNC_T;
+  const SYNC_ISWE=["周六","周日"].includes(["周日","周一","周二","周三","周四","周五","周六"][new Date().getDay()]);
   const leaveNames=rollRoster().filter(n=>{const st=map[n]||"到";return st==="请";});
   h+=`<div class="card sync-card" style="margin-top:14px">
     <h3>🔄 课堂表同步（看板）<span class="sync-status" id="syncStatus"><span class="dot"></span><span class="txt">未连接</span></span></h3>
@@ -4531,9 +4532,10 @@ function vRoll(){
     </div>
     <div class="field" style="margin-bottom:8px">
       <label style="display:block;font-size:13px;font-weight:700;margin-bottom:5px">标语 / 留言（推送到看板，可留空保留原内容）</label>
-      <div class="seg" style="margin-bottom:6px"><button class="${SYNC_MODE==='auto'?'':'seg-on'}" onclick="SYNC_setMode('manual')">✍️ 手动标语</button><button class="${SYNC_MODE==='auto'?'seg-on':''}" onclick="SYNC_setMode('auto')">🗓 自动课程预告</button></div>
-      <div class="note" id="syncModeTip" style="margin-bottom:5px">${SYNC_MODE==='auto'?"按当前时间自动填「本节+下节」：工作日取平时课表，周末取当天周末课表（周六/周日各自）。每分钟自动更新，切回手动可保留原标语。":"手写标语存本机；切到「自动课程预告」后留言框随时间自动更新，切回来这段文字不丢。"}</div>
+      <div class="seg" style="margin-bottom:6px"><button class="${SYNC_MODE==='auto'?'':'seg-on'}" onclick="SYNC_setMode('manual')">✍️ 手动标语</button><button class="${SYNC_MODE==='auto'?'seg-on':''}" onclick="SYNC_setMode('auto')">🗓 自动填</button></div>
+      <div class="note" id="syncModeTip" style="margin-bottom:5px">${SYNC_MODE==='auto'?(SYNC_ISWE?"周末自动填当天全天课表学科串（周六/周日各自），如「语数英·物地」；按日期自动更新。":"工作日自动填高三励志标语，每天换一条；点下方「换一条」可手动挑选。"):"手写标语存本机；切到「自动填」后周末显示全天课表、工作日显示励志标语，切回来这段文字不丢。"}</div>
       <textarea id="syncT" class="sel" ${SYNC_TA_ATTR} oninput="SYNC_onTA(this.value)">${esc(SYNC_TA_VAL)}</textarea>
+      ${SYNC_MODE==='auto'&&!SYNC_ISWE?`<div class="toolbar" style="margin-top:6px"><button class="sel" style="background:var(--c1);border:none;color:#fff;font-weight:700;cursor:pointer;min-height:40px" onclick="SYNC_nextSlogen()">🔄 换一条标语</button></div>`:""}
     </div>
     <div class="toolbar">
       <input class="sel sync-readonly" id="syncLeave" value="${esc(leaveNames.join("、"))}" readonly placeholder="点名后自动生成请假名单">
@@ -4607,43 +4609,79 @@ function SYNC_rollPayload(){var m=LS("g16_roll",{})[ROLL_DATE]||{};var nm=rollRo
      标语 t：自动模式按当前时间实时生成课程预告，手动模式取输入框内容；两者都不落盘覆盖对方。 */
   var o={};if(t)o.t=t;o.leave=leave.length?leave.join("、"):" ";o.expected=nm.length;return o;}
 function SYNC_submit(){var ta=document.getElementById("syncT");if(ta&&LS("g16_sync_mode","manual")!=="auto")LSset("g16_sync_t",ta.value.trim());var ok=SYNC_publish(SYNC_rollPayload());if(ok){SYNC_setStatus("已提交 · 同步中…","ok");toast("✅ 已同步到看板");}else{toast("⚠ 同步失败，请确认已连接");}}
-/* ---------- 看板「自动课程预告」：按当前时间生成「本节 ｜ 下节」，只写节次+学科 ----------
-   周末取当天周末课表（周六/周日各自，无当天则取最近同 label 一天），工作日取平时课表 getTT()。 */
-function SYNC_autoText(){
-  const n=new Date(),nm=n.getHours()*60+n.getMinutes();
-  const wk=["周日","周一","周二","周三","周四","周五","周六"][n.getDay()];
-  const lab=s=>String(s==null?"":s);
-  if(wk==="周六"||wk==="周日"){
-    const w=(typeof weData==="function")?weData():null;
-    if(w&&w.days&&w.days.length){
-      const t=todayStr();let d=w.days.find(x=>x.date===t);
-      if(!d){const same=w.days.filter(x=>x.label===wk);if(same.length)d=same[same.length-1];}
-      if(d){
-        const rows=d.rows||[];
-        const fmt=i=>{const r=rows[i];return (r&&r.kind!=="rest"&&r.s!=null)?`${lab(r.p)} ${lab(r.subj)}`:"";};
-        let cur=-1;for(let i=0;i<rows.length;i++){const r=rows[i];if(r.s!=null&&r.kind!=="rest"&&nm>=r.s&&nm<r.e){cur=i;break;}}
-        let nxt=-1;for(let i=(cur>=0?cur+1:0);i<rows.length;i++){const r=rows[i];if(r.s!=null&&r.kind!=="rest"&&(cur>=0||r.s>nm)){nxt=i;break;}}
-        const c=fmt(cur),nx=fmt(nxt);
-        if(c&&nx)return `${wk} ${c} ｜ 下节 ${nx}`;
-        if(c)return `${wk} ${c} ｜ 下节 暂无`;
-        if(nx)return `${wk} 课间 ｜ 下节 ${nx}`;
-        return `${wk} 今日课程已结束`;
-      }
-    }
-    return `${wk} 自主学习`;
-  }
-  const tt=getTT(),ni=ttNowInfo(),grid=tt.grid[ni.today]||{},P=TT_PERIODS;
-  const cell=p=>{const c=grid[p];return c&&c.subj&&c.subj!=="空"?`${p} ${c.subj}`:"";};
-  let cur=ni.cur,c="",nx="",nxtIdx=-1;
-  if(cur>=0){c=cell(P[cur]);for(let i=cur+1;i<P.length;i++){if(cell(P[i])){nxtIdx=i;break;}}}
-  else{for(let i=0;i<P.length;i++){const tm=TT_TIMES[P[i]]&&TT_TIMES[P[i]][0];if(tm!=null&&tm>nm&&cell(P[i])){nxtIdx=i;break;}}}
-  nx=nxtIdx>=0?cell(P[nxtIdx]):"";
-  if(c&&nx)return `${c} ｜ 下节 ${nx}`;
-  if(c)return `${c} ｜ 下节 暂无`;
-  if(nx)return `课间 ｜ 下节 ${nx}`;
-  return "今日课程已结束";
+/* ---------- 看板自动填：周末=当天全天课表学科串；工作日=高三励志标语（按日期轮换/手动选） ---------- */
+/* 高三励志标语库（按日期稳定轮换，可选「换一条」手动挑） */
+const SYNC_SLOZENS=[
+  "乾坤未定，你我皆是黑马",
+  "不负韶华，顶峰相见",
+  "今天的努力，是明日的底气",
+  "熬过无人问津，才有诗和远方",
+  "此刻披星戴月，来日金榜题名",
+  "把题目做透，把心态练稳",
+  "稳住节奏，步步为营",
+  "再刷一道题，就离梦想近一步",
+  "你流过的汗，都会变成光",
+  "追风赶月莫停留，平芜尽处是春山",
+  "长风破浪会有时，直挂云帆济沧海",
+  "会的全对，不会的蒙对",
+  "细节定胜负，规范拿满分",
+  "一寸光阴一寸金，寸金难买寸光阴",
+  "与其焦虑未来，不如专注现在",
+  "把每一天当成高考前一天",
+  "心之所向，素履以往",
+  "错题是最好的提分素材",
+  "静下心来，答案自现",
+  "今天的坚持，明天的惊喜",
+  "拼一把，对得起这三个字：高三",
+  "不怕慢，就怕站",
+  "把会做的做对，就是胜利",
+  "星光不问赶路人，时光不负有心人",
+  "越努力，越幸运",
+  "坚持到最后，就是对得起自己",
+  "稳得住心态，拿得下分数",
+  "为梦想拼一次，无怨无悔",
+  "每一分都算数，每一题都值得",
+  "六月试锋芒，今朝当自强"
+];
+function SYNC_sloganIdx(){
+  const n=new Date(),day=Math.floor(n.getTime()/86400000);
+  const base=((day%SYNC_SLOZENS.length)+SYNC_SLOZENS.length)%SYNC_SLOZENS.length;
+  const off=LS("g16_sync_slogan_off",null);
+  return (off!=null&&off>=0&&off<SYNC_SLOZENS.length)?off:base;
 }
-function SYNC_setMode(m){LSset("g16_sync_mode",m);refresh();toast(m==="auto"?"🗓 已切到自动课程预告 · 留言框随时间更新":"✍️ 已切回手动标语 · 原内容保留");}
+/* 学科简称：取学科名首字即可（语文→语 数学→数 … 地理→地），无需映射表。
+   ⚠️ 不能写字面「地理」变量：8班构建 apply_class_tokens 会把「地理」全局替换为「生物」，用 \u5730\u7406 转义绕过。 */
+function SYNC_subShort(s){return String(s||"").slice(0,1);}
+/* 周末全天课表：当天全部学科去重（排除休息/午休），按「语数英 + 选科」习惯顺序拼，如 语数英·物地 */
+function SYNC_weekendText(wk){
+  const w=(typeof weData==="function")?weData():null;
+  if(!w||!w.days||!w.days.length)return `${wk} 自主学习`;
+  const t=todayStr();let d=w.days.find(x=>x.date===t);
+  if(!d){const same=w.days.filter(x=>x.label===wk);if(same.length)d=same[same.length-1];}
+  if(!d)return `${wk} 自主学习`;
+  /* ⚠️ 科目名不能写字面量：8班构建会把「地理」替换成「生物」，故用首字集合判断（地=\u5730）。 */
+  const okFirst="语数英物化生政史地体";
+  const subs=[...new Set((d.rows||[]).filter(r=>r.kind!=="rest"&&r.s!=null&&r.subj&&okFirst.includes(r.subj.slice(0,1))).map(r=>r.subj))];
+  if(!subs.length)return `${wk} 自主学习`;
+  const mainFirst="语数英",elecFirst="物化生政史地体";
+  /* 按语/数/英、物/化/生…的固定习惯顺序排（subs 是课表出现顺序，直接 filter 会得到「英语数」） */
+  const byFirst=(order)=>[...order].map(f=>subs.find(s=>s.slice(0,1)===f)).filter(Boolean).map(SYNC_subShort).join("");
+  const mainStr=byFirst(mainFirst),elecStr=byFirst(elecFirst);
+  return `${wk} ${mainStr}${elecStr?"·"+elecStr:""}`;
+}
+function SYNC_autoText(){
+  const wk=["周日","周一","周二","周三","周四","周五","周六"][new Date().getDay()];
+  if(wk==="周六"||wk==="周日")return SYNC_weekendText(wk);
+  return SYNC_SLOZENS[SYNC_sloganIdx()]||"";
+}
+/* 手动「换一条」标语：把偏移+1 存本机，工作日自动档即时切换 */
+function SYNC_nextSlogen(){
+  const cur=SYNC_sloganIdx(),next=(cur+1)%SYNC_SLOZENS.length;
+  LSset("g16_sync_slogan_off",next);
+  const ta=document.getElementById("syncT");if(ta)ta.value=SYNC_SLOZENS[next];
+  toast("换一条："+SYNC_SLOZENS[next]);
+}
+function SYNC_setMode(m){LSset("g16_sync_mode",m);refresh();toast(m==="auto"?"🗓 已切到自动填 · 周末课表/工作日标语":"✍️ 已切回手动标语 · 原内容保留");}
 function SYNC_onTA(v){if(LS("g16_sync_mode","manual")!=="auto")LSset("g16_sync_t",v);} /* 仅手动模式落盘，自动模式不覆盖手写标语 */
 /* 每分钟刷新留言框：仅自动模式、点名页、文案变化时才写，避免打断手动操作 */
 function SYNC_autoTick(){
