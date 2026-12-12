@@ -1318,7 +1318,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="7e966863";
+const BUILD="39c5ec9c";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3703,10 +3703,18 @@ function seatCell(n){
     <div class="nm">${s.n}</div><div class="wk">${wkW}${wkW&&wkS?" ":""}${wkS}</div>${focus?'<div class="dot"></div>':""}</div>`;
 }
 /* ---------- 座位：AI 智能排座 + 手动调整 + 导出PDF ---------- */
+/* 一次性迁移(2026-12-12)：彻底移除转学生「严格」。旧本机备份/云端座位第7排可能仍留此名，
+   在读本机、云端拉取、历史恢复三个入口统一清洗成空座，避免老师手动清缓存。 */
+function scrubSeatStrict(st){
+  if(!st||!st.rows) return st;
+  st.rows.forEach(r=>{ for(let i=1;i<r.length;i++){ if(r[i]==="严格") r[i]="空座"; } });
+  if(st.gender) delete st.gender["严格"];
+  return st;
+}
 function seatData(){ return SEAT_WORK || DATA.seat; }
-function loadSeatFromLS(){ const s=LS(_seatKey,null); if(s&&s.rows&&s.front) SEAT_WORK=s; }
+function loadSeatFromLS(){ const s=LS(_seatKey,null); if(s&&s.rows&&s.front){ scrubSeatStrict(s); SEAT_WORK=s; } }
 function saveSeatToLS(){ if(SEAT_WORK) LSset(_seatKey, SEAT_WORK); }
-function cloneSeat(st){ return {rows:st.rows.map(r=>r.slice()), front:st.front.slice(), gender:(st.gender?Object.assign({},st.gender):{})}; }
+function cloneSeat(st){ return scrubSeatStrict({rows:st.rows.map(r=>r.slice()), front:st.front.slice(), gender:(st.gender?Object.assign({},st.gender):{})}); }
 function seatStudents(st){
   const names=[];
   st.rows.forEach(r=>r.slice(1).forEach(n=>{ if(n&&n!=="空座") names.push(n); }));
