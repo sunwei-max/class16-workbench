@@ -1318,7 +1318,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="9998491b";
+const BUILD="b1b627cd";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -4652,22 +4652,24 @@ function SYNC_sloganIdx(){
 /* 学科简称：取学科名首字即可（语文→语 数学→数 … 地理→地），无需映射表。
    ⚠️ 不能写字面「地理」变量：8班构建 apply_class_tokens 会把「地理」全局替换为「生物」，用 \u5730\u7406 转义绕过。 */
 function SYNC_subShort(s){return String(s||"").slice(0,1);}
-/* 周末全天课表：当天全部学科去重（排除休息/午休），按「语数英 + 选科」习惯顺序拼，如 语数英·物地 */
+/* 周末全天课表：当天全部课按时间顺序写出（不去重），分「早读/上午/下午/晚自习」四段用 * 隔开。
+   午休不计；班会取首字「班」；学科取首字（语/数/英/物/化/生/地…）。
+   例：16班周六「周六 英语*英物数*语物地地」、周日「周日 班语英*化化数数数」。 */
 function SYNC_weekendText(wk){
   const w=(typeof weData==="function")?weData():null;
   if(!w||!w.days||!w.days.length)return `${wk} 自主学习`;
   const t=todayStr();let d=w.days.find(x=>x.date===t);
   if(!d){const same=w.days.filter(x=>x.label===wk);if(same.length)d=same[same.length-1];}
   if(!d)return `${wk} 自主学习`;
-  /* ⚠️ 科目名不能写字面量：8班构建会把「地理」替换成「生物」，故用首字集合判断（地=\u5730）。 */
-  const okFirst="语数英物化生政史地体";
-  const subs=[...new Set((d.rows||[]).filter(r=>r.kind!=="rest"&&r.s!=null&&r.subj&&okFirst.includes(r.subj.slice(0,1))).map(r=>r.subj))];
-  if(!subs.length)return `${wk} 自主学习`;
-  const mainFirst="语数英",elecFirst="物化生政史地体";
-  /* 按语/数/英、物/化/生…的固定习惯顺序排（subs 是课表出现顺序，直接 filter 会得到「英语数」） */
-  const byFirst=(order)=>[...order].map(f=>subs.find(s=>s.slice(0,1)===f)).filter(Boolean).map(SYNC_subShort).join("");
-  const mainStr=byFirst(mainFirst),elecStr=byFirst(elecFirst);
-  return `${wk} ${mainStr}${elecStr?"·"+elecStr:""}`;
+  const seg={early:[],am:[],pm:[],evening:[]};
+  (d.rows||[]).forEach(r=>{
+    if(!r.subj||r.kind==="rest"||r.s==null)return;
+    /* 12:00(720分)为上午/下午分界：第3节580-700属上午，午休725，第5节780属下午 */
+    const k=r.kind==="early"?"early":r.kind==="evening"?"evening":(r.s<720?"am":"pm");
+    seg[k].push(SYNC_subShort(r.subj));   /* 班会 → 首字「班」；学科 → 首字 */
+  });
+  const parts=[seg.early,seg.am,seg.pm,seg.evening].map(a=>a.join("")).filter(Boolean);
+  return parts.length?`${wk} ${parts.join("*")}`:`${wk} 自主学习`;
 }
 function SYNC_autoText(){
   const wk=["周日","周一","周二","周三","周四","周五","周六"][new Date().getDay()];
