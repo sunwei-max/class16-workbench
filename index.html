@@ -473,6 +473,10 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .subj-chips .sc{display:inline-flex;align-items:center;gap:3px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;border:1.5px solid #e2e8f0;background:#fff;color:var(--ink);transition:.15s}
 .subj-chips .sc:active{transform:scale(.95)}
 .tt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:0 40px 4px 6px;position:relative;will-change:scroll-position}
+.we-tt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:0 6px 4px 6px;position:relative}
+.we-tt-card h3{display:flex;align-items:center;gap:8px}
+.we-tt-grid{width:max-content;max-width:100%;border-collapse:separate;border-spacing:0}
+.we-tt-grid .tt-cell{cursor:default}
 .tt-grid{width:max-content;border-collapse:separate;border-spacing:0}
 .tt-grid th,.tt-grid td{border:1px solid #e6ebf2;padding:0}
 .tt-grid th{background:#f1f5f9;font-size:12px;color:var(--mut);font-weight:700;padding:7px 4px}
@@ -1317,7 +1321,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="5930c35a";
+const BUILD="85cfff19";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6106,9 +6110,47 @@ const TT_IC={
   exp:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
   cloud:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a4 4 0 0 0 .6-7.96A6 6 0 0 0 6 9.5 4.5 4.5 0 0 0 6.5 18"/><path d="M12 12v6M9.5 14.5L12 12l2.5 2.5"/></svg>`
 };
+/* 周末临时课表：周六/周日两列，按周末课表的真实节次时间合并成一张表（时间轴与工作日分开，不再错用工作日时间）。
+   数据源 weData()=DATA.meta.weekendTt（构建期注入，只读）；时间与课程一一对应，空时段留空。 */
+function ttWeekendTable(){
+  const w=weData();
+  if(!w||!w.days||!w.days.length)return '';
+  const es=s=>String(s==null?"":s).replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  /* 以节的 s,e 为键收集所有出现过的时段，按开始时间排序；同一时段两天共享一行 */
+  const slots=new Map();
+  w.days.forEach(day=>(day.rows||[]).forEach(r=>{
+    if(r.s==null||r.e==null)return;
+    const key=r.s+"-"+r.e;
+    if(!slots.has(key))slots.set(key,{s:r.s,e:r.e,p:r.p,cells:{}});
+    slots.get(key).cells[day.label]=r;
+  }));
+  const rows=[...slots.values()].sort((a,b)=>a.s-b.s);
+  const labels=w.days.map(d=>d.label);
+  let h=`<div class="card we-tt-card"><h3>🗓 周末临时课表 <span class="we-range">${es(w.days[0].short)} – ${es(w.days[w.days.length-1].short)}</span></h3>`;
+  h+=`<div class="note" style="margin-bottom:8px">周六/周日按周末课表<b>真实节次时间</b>排列（与工作日时间轴分开）。数据来自 ${es(w.source)}，按本班列提取。</div>`;
+  h+=`<div class="we-tt-wrap"><table class="tt-grid we-tt-grid${rows.length>12?" narrow":""}"><tr><th class="pr"></th>${labels.map(l=>`<th>${es(l)}</th>`).join("")}</tr>`;
+  rows.forEach(sl=>{
+    const tm=fmt(sl.s), cellLabel=sl.p||"";
+    h+=`<tr><td class="pr">${es(cellLabel)}<small>${tm}</small></td>`;
+    labels.forEach(l=>{
+      const r=sl.cells[l];
+      if(!r||!r.subj||r.kind==="rest"){h+=`<td><div class="tt-cell empty">—</div></td>`;return;}
+      const col=SCOL[r.subj]||"#94a3b8";
+      const note=r.tag?`<span class="swap-note">${es(r.tag)}</span>`:"";
+      h+=`<td><div class="tt-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td>`;
+    });
+    h+=`</tr>`;
+  });
+  h+=`</table></div></div>`;
+  return h;
+}
 function vTimetable(){
   const t=getTT();const ni=ttNowInfo();
   const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  /* 工作日表只显示周一~周五；周六周日改由周末临时课表区块按真实节次时间呈现（时间轴分开，不再错用工作日时间） */
+  const WD=new Set(["周一","周二","周三","周四","周五"]);
+  const wd=t.days.filter(d=>WD.has(d));
   const subs=[...SUBS,...TT_EXTRA].filter(s=>s!=="空");
   const arrowsNow=ttArrowsAll().filter(ttArrowActive);
   const mark={};arrowsNow.forEach(a=>{mark[a.a.d+"|"+a.a.p]="tla";mark[a.b.d+"|"+a.b.p]="tlb";});
@@ -6122,11 +6164,11 @@ function vTimetable(){
   h+=`<span class="sc" style="${TT_FOCUS?'background:var(--c1);color:#fff;border-color:var(--c1)':''}" onclick="ttFocus(null)">${TT_FOCUS?'✕ 取消聚焦':'全部'}</span></div>`;
   if(TT_MODE==="swap")h+=`<div class="tt-banner swap">🔁 对调模式${TT_SEL?(' · 已选 '+TT_SEL.d+' '+TT_SEL.p):''}<span class="x" onclick="ttMode('swap')">退出 ✕</span></div>`;
   else if(TT_MODE==="tl")h+=`<div class="tt-banner tl">🔀 调课模式${TT_SEL?(' · 已选 '+TT_SEL.d+' '+TT_SEL.p):''}<span onclick="ttClearTl()" style="cursor:pointer;font-weight:600;margin-left:auto">清除箭头</span><span class="x" style="margin-left:8px" onclick="ttMode('tl')">退出 ✕</span></div>`;
-  h+=`<div class="tt-wrap"><table class="tt-grid${t.days.length>5?" narrow":""}"><tr><th class="pr"></th>${t.days.map(d=>`<th class="${d===ni.today?'today':''}">${d}</th>`).join("")}</tr>`;
+  h+=`<div class="tt-wrap"><table class="tt-grid narrow"><tr><th class="pr"></th>${wd.map(d=>`<th class="${d===ni.today?'today':''}">${d}</th>`).join("")}</tr>`;
   t.periods.forEach((p,pi)=>{
     const tm=TT_TIMES[p]?fmt(TT_TIMES[p][0]):"";
     h+=`<tr><td class="pr">${p}<small>${tm}</small></td>`;
-    t.days.forEach(d=>{
+    wd.forEach(d=>{
       const cell=t.grid[d]&&t.grid[d][p];
       const subj=cell?cell.subj:null;
       const dim=TT_FOCUS&&TT_FOCUS!==subj?"dim":"";
@@ -6156,6 +6198,7 @@ function vTimetable(){
     <button class="tt-tbtn" onclick="ttExportImage()">${TT_IC.exp}<span>导出图片</span></button>
     ${cloudBase()?`<button class="tt-tbtn accent" onclick="publishTt()">${TT_IC.cloud}<span>${localDirty(cloudTtKey())?'发布·待发布':'发布云端'}</span></button>`:""}
   </div>`;
+  h+=ttWeekendTable();  /* 周末临时课表：独立时间轴，展示周六/周日真实课程 */
   if(!TT_TIMER){TT_TIMER=setInterval(ttTick,30000);}  /* 进入课表页启动实时定位线（离开即由 go 清理） */
   window.removeEventListener("resize",ttDrawArrows);window.addEventListener("resize",ttDrawArrows);
   setTimeout(()=>{ttTick();ttDrawArrows();},60);
