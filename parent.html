@@ -477,6 +477,19 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .we-tt-card h3{display:flex;align-items:center;gap:8px}
 .we-tt-grid{width:max-content;max-width:100%;border-collapse:separate;border-spacing:0}
 .we-tt-grid .tt-cell{cursor:default}
+/* 周末临时课表：周六/周日各自独立成表，桌面并排、手机堆叠；铺满宽度 */
+.we-days{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.we-day-col{min-width:0}
+.we-day-hd{font-weight:800;font-size:14px;color:var(--c1);margin-bottom:8px;padding-left:2px;display:flex;align-items:baseline;gap:8px}
+.we-day-hd small{font-weight:600;color:var(--mut);font-size:11px}
+.we-day-grid{width:100%;border-collapse:separate;border-spacing:0 4px}
+.we-day-grid td{padding:0}
+.we-day-grid .p{width:50px;white-space:nowrap;font-size:11.5px;color:var(--mut);font-weight:700;text-align:right;padding-right:7px;vertical-align:middle}
+.we-day-grid .tm{width:42px;white-space:nowrap;font-size:10.5px;color:#94a3b8;vertical-align:middle}
+.we-day-grid .ct{width:100%}
+.we-day-grid .we-cell{width:100%;min-height:40px;border-radius:8px}
+.we-day-grid .we-rest .ct{color:#cbd5e1;font-size:12px;background:#f6f8fb;border-radius:8px;padding:6px;text-align:center}
+@media(max-width:640px){.we-days{grid-template-columns:1fr}}
 .tt-grid{width:max-content;border-collapse:separate;border-spacing:0}
 .tt-grid th,.tt-grid td{border:1px solid #e6ebf2;padding:0}
 .tt-grid th{background:#f1f5f9;font-size:12px;color:var(--mut);font-weight:700;padding:7px 4px}
@@ -484,6 +497,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .tt-cell{width:64px;min-height:42px;padding:5px 3px;cursor:pointer;border-radius:7px;font-size:12.5px;font-weight:800;line-height:1.1;transition:.15s;color:#fff;text-align:center}
 .tt-cell .tch{display:block;font-size:9px;font-weight:600;opacity:.92;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tt-cell.empty{background:#f6f8fb;color:#cbd5e1;font-weight:600}
+.tt-cell.empty::before{display:none}  /* 覆盖全局 .empty::before 的占位圆图，课表格子不该有灰圆 */
 .tt-cell.dim{opacity:.3}
 .tt-cell.hot{box-shadow:0 0 0 3px var(--c1);transform:scale(1.05)}
 .tt-cell:active{transform:scale(.96)}
@@ -1322,7 +1336,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="85cfff19";
+const BUILD="b3f722ec";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -6118,32 +6132,24 @@ function ttWeekendTable(){
   if(!w||!w.days||!w.days.length)return '';
   const es=s=>String(s==null?"":s).replace(/</g,"&lt;").replace(/>/g,"&gt;");
   const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-  /* 以节的 s,e 为键收集所有出现过的时段，按开始时间排序；同一时段两天共享一行 */
-  const slots=new Map();
-  w.days.forEach(day=>(day.rows||[]).forEach(r=>{
-    if(r.s==null||r.e==null)return;
-    const key=r.s+"-"+r.e;
-    if(!slots.has(key))slots.set(key,{s:r.s,e:r.e,p:r.p,cells:{}});
-    slots.get(key).cells[day.label]=r;
-  }));
-  const rows=[...slots.values()].sort((a,b)=>a.s-b.s);
-  const labels=w.days.map(d=>d.label);
+  /* 周六/周日各自独立成表：两天同名节次时间不同，不能合并到一条时间轴（否则第6/7/8节重复）。
+     每张表按本天真实节次时间纵排，桌面并排、手机堆叠，铺满宽度。无空格子，自然无灰圆。 */
   let h=`<div class="card we-tt-card"><h3>🗓 周末临时课表 <span class="we-range">${es(w.days[0].short)} – ${es(w.days[w.days.length-1].short)}</span></h3>`;
-  h+=`<div class="note" style="margin-bottom:8px">周六/周日按周末课表<b>真实节次时间</b>排列（与工作日时间轴分开）。数据来自 ${es(w.source)}，按本班列提取。</div>`;
-  h+=`<div class="we-tt-wrap"><table class="tt-grid we-tt-grid${rows.length>12?" narrow":""}"><tr><th class="pr"></th>${labels.map(l=>`<th>${es(l)}</th>`).join("")}</tr>`;
-  rows.forEach(sl=>{
-    const tm=fmt(sl.s), cellLabel=sl.p||"";
-    h+=`<tr><td class="pr">${es(cellLabel)}<small>${tm}</small></td>`;
-    labels.forEach(l=>{
-      const r=sl.cells[l];
-      if(!r||!r.subj||r.kind==="rest"){h+=`<td><div class="tt-cell empty">—</div></td>`;return;}
+  h+=`<div class="note" style="margin-bottom:10px">周六/周日按各自<b>真实节次时间</b>排列（与工作日时间轴分开）。数据来自 ${es(w.source)}，按本班列提取。</div>`;
+  h+=`<div class="we-days">`;
+  w.days.forEach((day,di)=>{
+    h+=`<div class="we-day-col"><div class="we-day-hd">${es(day.label)}<small>${es(day.short)}</small></div>`;
+    h+=`<table class="we-day-grid"><tbody>`;
+    (day.rows||[]).forEach(r=>{
+      const tm=fmt(r.s);
+      if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"><td class="p">${es(r.p)}</td><td class="tm">${tm}</td><td class="ct">午休</td></tr>`;return;}
       const col=SCOL[r.subj]||"#94a3b8";
       const note=r.tag?`<span class="swap-note">${es(r.tag)}</span>`:"";
-      h+=`<td><div class="tt-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td>`;
+      h+=`<tr><td class="p">${es(r.p)}</td><td class="tm">${tm}</td><td class="ct"><div class="tt-cell we-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td></tr>`;
     });
-    h+=`</tr>`;
+    h+=`</tbody></table></div>`;
   });
-  h+=`</table></div></div>`;
+  h+=`</div></div>`;
   return h;
 }
 function vTimetable(){
