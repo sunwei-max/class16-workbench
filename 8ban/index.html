@@ -93,6 +93,13 @@ main{max-width:920px;margin:0 auto;padding:12px 12px 128px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{color:var(--mut);font-weight:600;text-align:left;padding:7px 7px;border-bottom:1.5px solid #e8edf5;white-space:nowrap;font-size:11.5px}
 td{padding:7px 7px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+/* 目标生名单：紧凑按钮，手机端两操作一行放下免横滑 */
+.tg-tbl th,.tg-tbl td{padding:7px 5px}
+.tg-tbl th:first-child,.tg-tbl td:first-child{padding-left:2px}
+.tg-tbl .tg-act{white-space:nowrap}
+.tg-btn{display:inline-block;border:1.5px solid var(--c1);background:var(--c1);color:#fff;border-radius:7px;padding:4px 7px;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;font-family:inherit;white-space:nowrap}
+.tg-btn.ghost{background:#fff;color:var(--c1);margin-left:4px}
+.tg-btn:active{opacity:.75}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tr.rowc{cursor:pointer;transition:.15s}
 tr.rowc:hover{background:#f5f7ff}
@@ -432,10 +439,12 @@ body.ready #skeleton{opacity:0;pointer-events:none;visibility:hidden}
 .sc-fade-r{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.82) 55%,var(--card) 100%)}
 .sc-fade-l{background:linear-gradient(270deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.82) 55%,var(--card) 100%)}
 .sc-fade.onDark.sc-fade-r{background:linear-gradient(90deg,rgba(124,58,237,0) 0%,rgba(124,58,237,.7) 55%,rgba(124,58,237,.97) 100%)}
-.sc-fade.onDark.sc-fade-l{background:linear-gradient(270deg,rgba(124,58,237,0) 0%,rgba(124,58,237,.7) 55%,rgba(124,58,237,.97) 100%)}
+/* 顶部深色横滑条左缘：渐隐弱化+箭头贴边缩小，避免「«」圆圈压住第一个可见考试标签文字 */
+.sc-fade.onDark.sc-fade-l{background:linear-gradient(270deg,rgba(124,58,237,0) 0%,rgba(124,58,237,.32) 60%,rgba(124,58,237,.6) 100%);padding:0}
 .sc-fade::after{content:"»";font-size:12px;font-weight:900;color:#fff;opacity:.55;line-height:1;background:var(--c1);border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(30,58,138,.3);border:1px solid rgba(255,255,255,.7)}
 .sc-fade-l::after{content:"«"}
 .sc-fade.onDark::after{color:#fff;background:rgba(124,58,237,.55)}
+.sc-fade-l.onDark::after{width:12px;height:12px;font-size:10px;opacity:.42;margin-left:-5px;box-shadow:none;border-color:rgba(255,255,255,.45)}
 .sc-fade.show{opacity:1}
 .sc-fade-l.show::after,.sc-fade-r.show::after{opacity:1}
 .tbl-wrap th:first-child,.tbl-wrap td:first-child{position:sticky;left:0;background:#fff;z-index:1}
@@ -492,7 +501,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .we-day-col{position:relative}
 .we-day-hd.today{color:#dc2626;background:#fef2f2;padding:5px 9px;border-radius:8px;margin:-5px -9px 8px}
 .we-nowline{position:absolute;left:0;height:0;border-top:2.5px solid #ef4444;z-index:6;pointer-events:none;display:none;box-shadow:0 0 6px rgba(239,68,68,.6)}
-.we-nowline span{position:absolute;left:2px;top:-10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.we-nowline span{position:absolute;right:2px;top:-10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
 @media(max-width:640px){.we-days{grid-template-columns:1fr}}
 .tt-grid{width:max-content;border-collapse:separate;border-spacing:0}
 .tt-grid th,.tt-grid td{border:1px solid #e6ebf2;padding:0}
@@ -511,7 +520,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .tt-cell.now{box-shadow:0 0 0 3px #ef4444;outline:2.5px solid #ef4444;z-index:4}
 .tt-grid .pr small{display:block;font-weight:600;color:#9aa7b8;font-size:9px;margin-top:1px}
 .tt-nowline{position:absolute;left:0;height:0;border-top:2.5px solid #ef4444;z-index:6;pointer-events:none;display:none;box-shadow:0 0 6px rgba(239,68,68,.6)}
-.tt-nowline span{position:absolute;left:2px;top:-10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.tt-nowline span{position:absolute;right:2px;top:-10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
 /* 7天窄列模式：整周一屏放下，无需横向滚动（收紧列宽至40px，390px 手机视口完整放下、消除横滑卡顿） */
 .tt-grid.narrow .tt-cell{width:38px;font-size:11px;padding:4px 0}
 .tt-grid.narrow .tch{font-size:8px}
@@ -1345,7 +1354,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="37474ef4";
+const BUILD="44daa353";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -3369,11 +3378,11 @@ function vTargets(){
     </div></div>`;
   const tbl=(list,type)=>{
     if(!list.length)return `<div class="empty">暂无${type}目标生</div>`;
-    return `<div style="overflow-x:auto"><table class="tt"><thead><tr><th>姓名</th><th>综合均分</th><th>综合排名</th><th>操作</th></tr></thead><tbody>`+
+    return `<div style="overflow-x:auto"><table class="tt tg-tbl"><thead><tr><th>姓名</th><th>均分</th><th>排名</th><th>操作</th></tr></thead><tbody>`+
       list.map(x=>`<tr><td><b>${x.n}</b>${tgtStar(x.n)}${x.ov?' <span style="color:#7c3aed;font-size:10px">手动</span>':""}</td>
         <td>${x.avg!=null?x.avg:"—"}</td><td>${x.rank!=null?x.rank:"—"}</td>
-        <td style="white-space:nowrap">${type==="本一"?`<button class="sel" onclick="tgtSet('${x.n}',false,true)">降为本科</button>`:`<button class="sel" onclick="tgtSet('${x.n}',true,true)">升为本一</button>`}
-        <button class="sel" onclick="tgtSet('${x.n}',false,false)">移除</button></td></tr>`).join("")+
+        <td class="tg-act">${type==="本一"?`<button class="tg-btn" onclick="tgtSet('${x.n}',false,true)">降本科</button>`:`<button class="tg-btn" onclick="tgtSet('${x.n}',true,true)">升本一</button>`}
+        <button class="tg-btn ghost" onclick="tgtSet('${x.n}',false,false)">移除</button></td></tr>`).join("")+
       `</tbody></table></div>`;
   };
   h+=`<div class="card"><h3>★ 本一目标生（${yi.length}）</h3>${tbl(yi,"本一")}</div>`;
@@ -6154,7 +6163,7 @@ function ttWeekendTable(){
     (day.rows||[]).forEach(r=>{
       /* 起止时间全显示：优先用源表 time 字段，兜底按 s/e 计算 */
       const tm=r.time?String(r.time).replace(/：/g,":"):(r.e!=null?fmt(r.s)+"-"+fmt(r.e):fmt(r.s));
-      const se=(r.s!=null&&r.e!=null)?` data-s="${r.s}" data-e="${r.e}"`:"";
+      const se=(r.s!=null&&r.e!=null)?` data-s="${r.s}" data-e="${r.e}" data-kind="${es(r.kind||"")}"`:"";
       if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"${se}><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct">午休</td></tr>`;return;}
       const col=SCOL[r.subj]||"#94a3b8";
       const note=r.tag?`<span class="swap-note">${es(r.tag)}</span>`:"";
@@ -6231,6 +6240,10 @@ function ttDrawNow(){
   const tbl=wrap.querySelector(".tt-grid");if(!tbl)return;
   const rows=[...tbl.querySelectorAll("tr")];if(rows.length<2)return;
   const line=document.getElementById("ttNowLine");if(!line)return;
+  /* 周末不画工作日表红线：今天周六/周日时工作日表（周一~周五）不上课，红线横穿会误导；
+     周末时段由 weDrawNow 在周末临时课表上单独画。工作日表只在工作日显示当前时刻。 */
+  const _dow=ttNowInfo().today;
+  if(_dow==="周六"||_dow==="周日"){line.style.display="none";return;}
   const wr=wrap.getBoundingClientRect();
   const top=y=>y.getBoundingClientRect().top-wr.top+wrap.scrollTop;
   /* 行 → 节次映射（按行首文本，防顺序错位） */
@@ -6242,7 +6255,7 @@ function ttDrawNow(){
   if(!dataRows.length)return;
   const first=dataRows[0],last=dataRows[dataRows.length-1];
   const ni=ttNowInfo();
-  let y=null;
+  let y=null,hitLabel=null;
   if(ni.status==="before"){y=top(first);}
   else if(ni.status==="after"){y=top(last)+last.getBoundingClientRect().height;}
   else{
@@ -6251,14 +6264,18 @@ function ttDrawNow(){
       const[s,e]=tm,r=rowOf[labels[i]];if(!r)continue;
       const rTop=top(r),rH=r.getBoundingClientRect().height;
       if(ni.nowMin<s){y=rTop;break;}                       /* 课间/午休：贴下一节行顶 */
-      if(ni.nowMin<=e){y=rTop+Math.max(0,Math.min(1,(ni.nowMin-s)/(e-s)))*(rH-2);break;} /* 行内按时间比例 */
+      if(ni.nowMin<=e){y=rTop+Math.max(0,Math.min(1,(ni.nowMin-s)/(e-s)))*(rH-2);hitLabel=labels[i];break;} /* 行内按时间比例 */
     }
     if(y===null)y=top(last)+last.getBoundingClientRect().height;
   }
   line.style.top=y+"px";
   line.style.width=tbl.offsetWidth+"px";
   const hh=String(Math.floor(ni.nowMin/60)).padStart(2,"0"),mm=String(ni.nowMin%60).padStart(2,"0");
-  const tag=ni.status==="before"?"今日未开始":ni.status==="after"?"今日已结束":ni.status==="between"?`课间 ${hh}:${mm}`:`现在 ${hh}:${mm}`;
+  /* 早读/午练时段用语义标签，避免"现在 XX:XX"落在非上课节次上 */
+  const special=hitLabel&&(hitLabel.indexOf("早")===0?"早读中":hitLabel==="午练"?"午练中":"");
+  const tag=ni.status==="before"?"今日未开始":ni.status==="after"?"今日已结束"
+            :ni.status==="between"?`课间 ${hh}:${mm}`
+            :(special||`现在 ${hh}:${mm}`);
   line.querySelector("span").textContent=tag;
   line.style.display="block";
 }
@@ -6286,7 +6303,13 @@ function weDrawNow(){
       for(const r of rows){
         const s=+r.dataset.s,e=+r.dataset.e,rTop=top(r),rH=r.getBoundingClientRect().height;
         if(now<s){y=rTop;tag=`课间 ${hh}:${mm}`;break;}
-        if(now<=e){y=rTop+Math.max(0,Math.min(1,(now-s)/(e-s)))*(rH-2);tag=`现在 ${hh}:${mm}`;break;}
+        if(now<=e){
+          y=rTop+Math.max(0,Math.min(1,(now-s)/(e-s)))*(rH-2);
+          /* 午休/早读/班会等非上课节次用语义标签，避免"现在 XX:XX"像在上课 */
+          const k=r.dataset.kind||"";
+          tag=k==="rest"?"午休中":k==="early"?"早读中":k==="meeting"?"班会中":`现在 ${hh}:${mm}`;
+          break;
+        }
       }
       if(y===null){y=top(last)+last.getBoundingClientRect().height;tag="今日已结束";}
     }
