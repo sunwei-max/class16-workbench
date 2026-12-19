@@ -485,7 +485,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .we-day-grid{width:100%;border-collapse:separate;border-spacing:0 4px}
 .we-day-grid td{padding:0}
 .we-day-grid .p{width:50px;white-space:nowrap;font-size:11.5px;color:var(--mut);font-weight:700;text-align:right;padding-right:7px;vertical-align:middle}
-.we-day-grid .tm{width:42px;white-space:nowrap;font-size:10.5px;color:#94a3b8;vertical-align:middle}
+.we-day-grid .tm{width:62px;white-space:nowrap;font-size:9.5px;color:#94a3b8;vertical-align:middle}
 .we-day-grid .ct{width:100%}
 .we-day-grid .we-cell{width:100%;min-height:40px;border-radius:8px}
 .we-day-grid .we-rest .ct{color:#cbd5e1;font-size:12px;background:#f6f8fb;border-radius:8px;padding:6px;text-align:center}
@@ -512,6 +512,12 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .tt-grid.narrow .tt-cell{width:38px;font-size:11px;padding:4px 0}
 .tt-grid.narrow .tch{font-size:8px}
 .tt-grid.narrow .pr{min-width:36px;font-size:10.5px;padding:5px 3px}
+/* 工作日表(周一~周五)铺满：表格100%宽、列均分，节次列放宽容纳起止时间 */
+.tt-main-wrap{padding:0 6px 4px 6px}
+.tt-main{width:100%;table-layout:fixed}
+.tt-main .pr{width:66px;min-width:66px;white-space:normal;font-size:10px;padding:5px 3px}
+.tt-grid.tt-main .tt-cell{width:auto}
+.tt-main .pr small{font-size:9px;white-space:nowrap}
 .tt-cell.sel{box-shadow:0 0 0 3px var(--c1);outline:2.5px dashed var(--c1);outline-offset:-2px;transform:scale(1.04)}
 .tt-cell.tla,.tt-cell.tlb{box-shadow:0 0 0 4px #ef4444;outline:2px solid #ef4444;outline-offset:-2px;z-index:2}
 /* 对调（永久互换）标记：紫色描边 + 角标，一眼看出两节互换 */
@@ -1335,7 +1341,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="232e8966";
+const BUILD="907f48eb";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6140,11 +6146,12 @@ function ttWeekendTable(){
     h+=`<div class="we-day-col"><div class="we-day-hd">${es(day.label)}<small>${es(day.short)}</small></div>`;
     h+=`<table class="we-day-grid"><tbody>`;
     (day.rows||[]).forEach(r=>{
-      const tm=fmt(r.s);
-      if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"><td class="p">${es(r.p)}</td><td class="tm">${tm}</td><td class="ct">午休</td></tr>`;return;}
+      /* 起止时间全显示：优先用源表 time 字段，兜底按 s/e 计算 */
+      const tm=r.time?String(r.time).replace(/：/g,":"):(r.e!=null?fmt(r.s)+"-"+fmt(r.e):fmt(r.s));
+      if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct">午休</td></tr>`;return;}
       const col=SCOL[r.subj]||"#94a3b8";
       const note=r.tag?`<span class="swap-note">${es(r.tag)}</span>`:"";
-      h+=`<tr><td class="p">${es(r.p)}</td><td class="tm">${tm}</td><td class="ct"><div class="tt-cell we-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td></tr>`;
+      h+=`<tr><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct"><div class="tt-cell we-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td></tr>`;
     });
     h+=`</tbody></table></div>`;
   });
@@ -6170,9 +6177,10 @@ function vTimetable(){
   h+=`<span class="sc" style="${TT_FOCUS?'background:var(--c1);color:#fff;border-color:var(--c1)':''}" onclick="ttFocus(null)">${TT_FOCUS?'✕ 取消聚焦':'全部'}</span></div>`;
   if(TT_MODE==="swap")h+=`<div class="tt-banner swap">🔁 对调模式${TT_SEL?(' · 已选 '+TT_SEL.d+' '+TT_SEL.p):''}<span class="x" onclick="ttMode('swap')">退出 ✕</span></div>`;
   else if(TT_MODE==="tl")h+=`<div class="tt-banner tl">🔀 调课模式${TT_SEL?(' · 已选 '+TT_SEL.d+' '+TT_SEL.p):''}<span onclick="ttClearTl()" style="cursor:pointer;font-weight:600;margin-left:auto">清除箭头</span><span class="x" style="margin-left:8px" onclick="ttMode('tl')">退出 ✕</span></div>`;
-  h+=`<div class="tt-wrap"><table class="tt-grid narrow"><tr><th class="pr"></th>${wd.map(d=>`<th class="${d===ni.today?'today':''}">${d}</th>`).join("")}</tr>`;
+  h+=`<div class="tt-wrap tt-main-wrap"><table class="tt-grid narrow tt-main"><tr><th class="pr"></th>${wd.map(d=>`<th class="${d===ni.today?'today':''}">${d}</th>`).join("")}</tr>`;
   t.periods.forEach((p,pi)=>{
-    const tm=TT_TIMES[p]?fmt(TT_TIMES[p][0]):"";
+    const tp=TT_TIMES[p];
+    const tm=tp?fmt(tp[0])+"-"+fmt(tp[1]):"";  /* 起止时间全显示 */
     h+=`<tr><td class="pr">${p}<small>${tm}</small></td>`;
     wd.forEach(d=>{
       const cell=t.grid[d]&&t.grid[d][p];
