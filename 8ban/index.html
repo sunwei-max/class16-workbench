@@ -489,6 +489,10 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .we-day-grid .ct{width:100%}
 .we-day-grid .we-cell{width:100%;min-height:40px;border-radius:8px}
 .we-day-grid .we-rest .ct{color:#cbd5e1;font-size:12px;background:#f6f8fb;border-radius:8px;padding:6px;text-align:center}
+.we-day-col{position:relative}
+.we-day-hd.today{color:#dc2626;background:#fef2f2;padding:5px 9px;border-radius:8px;margin:-5px -9px 8px}
+.we-nowline{position:absolute;left:0;height:0;border-top:2.5px solid #ef4444;z-index:6;pointer-events:none;display:none;box-shadow:0 0 6px rgba(239,68,68,.6)}
+.we-nowline span{position:absolute;left:2px;top:-10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
 @media(max-width:640px){.we-days{grid-template-columns:1fr}}
 .tt-grid{width:max-content;border-collapse:separate;border-spacing:0}
 .tt-grid th,.tt-grid td{border:1px solid #e6ebf2;padding:0}
@@ -1341,7 +1345,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="907f48eb";
+const BUILD="37474ef4";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6142,18 +6146,21 @@ function ttWeekendTable(){
   let h=`<div class="card we-tt-card"><h3>🗓 周末临时课表 <span class="we-range">${es(w.days[0].short)} – ${es(w.days[w.days.length-1].short)}</span></h3>`;
   h+=`<div class="note" style="margin-bottom:10px">周六/周日按各自<b>真实节次时间</b>排列（与工作日时间轴分开）。数据来自 ${es(w.source)}，按本班列提取。</div>`;
   h+=`<div class="we-days">`;
+  const todayLabel=ttNowInfo().today;  /* 今天星期几，用于高亮+定位时间线 */
   w.days.forEach((day,di)=>{
-    h+=`<div class="we-day-col"><div class="we-day-hd">${es(day.label)}<small>${es(day.short)}</small></div>`;
+    const isToday=day.label===todayLabel;
+    h+=`<div class="we-day-col" data-label="${es(day.label)}"><div class="we-day-hd${isToday?" today":""}">${es(day.label)}<small>${es(day.short)}${isToday?" · 今天":""}</small></div>`;
     h+=`<table class="we-day-grid"><tbody>`;
     (day.rows||[]).forEach(r=>{
       /* 起止时间全显示：优先用源表 time 字段，兜底按 s/e 计算 */
       const tm=r.time?String(r.time).replace(/：/g,":"):(r.e!=null?fmt(r.s)+"-"+fmt(r.e):fmt(r.s));
-      if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct">午休</td></tr>`;return;}
+      const se=(r.s!=null&&r.e!=null)?` data-s="${r.s}" data-e="${r.e}"`:"";
+      if(r.kind==="rest"||!r.subj){h+=`<tr class="we-rest"${se}><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct">午休</td></tr>`;return;}
       const col=SCOL[r.subj]||"#94a3b8";
       const note=r.tag?`<span class="swap-note">${es(r.tag)}</span>`:"";
-      h+=`<tr><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct"><div class="tt-cell we-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td></tr>`;
+      h+=`<tr${se}><td class="p">${es(r.p)}</td><td class="tm">${es(tm)}</td><td class="ct"><div class="tt-cell we-cell" style="background:${col}">${es(r.subj)}<span class="tch">${es(r.teacher||"")}</span>${note}</div></td></tr>`;
     });
-    h+=`</tbody></table></div>`;
+    h+=`</tbody></table><div class="we-nowline"><span></span></div></div>`;
   });
   h+=`</div></div>`;
   return h;
@@ -6255,9 +6262,43 @@ function ttDrawNow(){
   line.querySelector("span").textContent=tag;
   line.style.display="block";
 }
+/* 周末临时课表：只在"今天"对应的那张表画红色定位线（周六/周日各自时间轴，用行 data-s/data-e 分钟值）。
+   非周末或今天不在课表两天内 → 不画。每30秒随 ttTick 重画。 */
+function weDrawNow(){
+  const cols=[...document.querySelectorAll('.we-day-col')];if(!cols.length)return;
+  const ni=ttNowInfo();
+  if(ni.today!=="周六"&&ni.today!=="周日"){cols.forEach(c=>{const l=c.querySelector('.we-nowline');if(l)l.style.display="none";});return;}
+  const now=ni.nowMin;
+  const hh=String(Math.floor(now/60)).padStart(2,"0"),mm=String(now%60).padStart(2,"0");
+  cols.forEach(col=>{
+    const line=col.querySelector('.we-nowline');if(!line)return;
+    if(col.getAttribute("data-label")!==ni.today){line.style.display="none";return;}
+    const rows=[...col.querySelectorAll('.we-day-grid tbody tr')].filter(r=>r.dataset.s!=null&&r.dataset.e!=null);
+    if(!rows.length){line.style.display="none";return;}
+    const cr=col.getBoundingClientRect();
+    const top=y=>y.getBoundingClientRect().top-cr.top;
+    const first=rows[0],last=rows[rows.length-1];
+    const s0=+first.dataset.s,eN=+last.dataset.e;
+    let y=null,tag="";
+    if(now<s0){y=top(first);tag="今日未开始";}
+    else if(now>eN){y=top(last)+last.getBoundingClientRect().height;tag="今日已结束";}
+    else{
+      for(const r of rows){
+        const s=+r.dataset.s,e=+r.dataset.e,rTop=top(r),rH=r.getBoundingClientRect().height;
+        if(now<s){y=rTop;tag=`课间 ${hh}:${mm}`;break;}
+        if(now<=e){y=rTop+Math.max(0,Math.min(1,(now-s)/(e-s)))*(rH-2);tag=`现在 ${hh}:${mm}`;break;}
+      }
+      if(y===null){y=top(last)+last.getBoundingClientRect().height;tag="今日已结束";}
+    }
+    line.style.top=y+"px";
+    line.style.width=col.querySelector('.we-day-grid').offsetWidth+"px";
+    line.querySelector("span").textContent=tag;
+    line.style.display="block";
+  });
+}
 let TT_TIMER=null;
-/* 平时课表：每30秒按当前时间重画红色定位线，停留跨节次后红线自动跟随 */
-function ttTick(){if(CUR==="tt")ttDrawNow();}
+/* 平时课表：每30秒按当前时间重画红色定位线，停留跨节次后红线自动跟随；周末表同步 */
+function ttTick(){if(CUR==="tt"){ttDrawNow();weDrawNow();}}
 function ttFocus(sub){TT_FOCUS=(TT_FOCUS===sub)?null:sub;refresh();}
 /* ============ 课表「对调 / 调课」交互（与座位表对调同款体验） ============ */
 /* 当周周一日期字符串：调课箭头按周存储，跨周自动失效 */
