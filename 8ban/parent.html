@@ -1355,7 +1355,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="9c1caeb5";
+const BUILD="940ec198";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3028,15 +3028,21 @@ function vOverview(){
     +((!_cu.length&&!_cd.length)?'<div class="empty">无</div>':'')
     +`</div>`;
   h+=`<div class="card"><h3>重点关注名单（≥2科成绩差）</h3>${s.focus.map(n=>`<span class="chip" style="background:#fff;border-color:var(--red);color:var(--red)" onclick="jumpStu('${n}')">${n} ${weakIco(byN(n).w,byN(n).wx)}</span>`).join("")||'<div class="empty">无</div>'}</div>`;
-  /* 分布一览：达本一与线上10分是包含关系——线上10分(z≥本一线)也是达本一。
-     故「达本一」栏显示真实达本一人数(y+u)，线上10分作其子项缩进列出，避免重复计数。 */
-  const _byY=s.byEdge.y||0,_byU=s.byEdge.u||0,_byD=s.byEdge.d||0,_yTotal=_byY+_byU;
-  const _distRow=(lab,cnt,col,indent)=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0${indent?';padding-left:14px':''}"><span style="width:${indent?90:104}px;font-size:12px;color:${indent?'var(--mut)':'inherit'}">${lab}</span><div class="bar" style="flex:1"><i style="width:${cnt/s.n*100}%;background:${col}"></i></div><b style="width:24px;text-align:right">${cnt}</b></div>`;
+  /* 分布一览：两级包含——达本科({bk}=y+u+d+b) ⊃ 达本一(y+u) ⊃ 线上10分(u)，
+     本一线下10分(d)与「仅达本科」(b)也都在本科线之上。各栏显示真实累计人数，用缩进树体现包含，
+     不把已过线者漏在总数外（达本科=b+y+u+d，未达本科=n，二者互斥且合计=n全班）。 */
+  const _bY=s.byEdge.y||0,_bU=s.byEdge.u||0,_bD=s.byEdge.d||0,_bB=s.byEdge.b||0;
+  const _yTotal=_bY+_bU;                 // 真实达本一 = 达本一 + 线上10分
+  const _bkTotal=_yTotal+_bD+_bB;        // 真实达本科 = 达本一 + 线上10分 + 本一线下10分 + 仅达本科
+  const _distRow=(lab,cnt,col,lv=0)=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0${lv?`;padding-left:${lv*14}px`:''}"><span style="width:${104-lv*10}px;font-size:12px;color:${lv?'var(--mut)':'inherit'}">${lab}</span><div class="bar" style="flex:1"><i style="width:${cnt/s.n*100}%;background:${col}"></i></div><b style="width:24px;text-align:right">${cnt}</b></div>`;
   h+=`<div class="card"><h3>分布一览</h3>`
-    +_distRow('<span class="badge" style="background:#a5d6a7">达本一</span>',_yTotal,'#a5d6a7',false)
-    +_distRow('└ 其中线上10分',_byU,'#ffd54f',true)
-    +_distRow('<span class="badge" style="background:#ff8a65">本一线下10分</span>',_byD,'#ff8a65',false)
-    +['b','n','x'].map(k=>_distRow(badge(k),s.byEdge[k]||0,eC(k)==="#ffffff"?"#e2e8f0":eC(k),false)).join("")
+    +_distRow(badge('b'),_bkTotal,'#90caf9',0)
+    +_distRow('├ 达本一',_yTotal,'#a5d6a7',1)
+    +_distRow('│  └ 其中线上10分',_bU,'#ffd54f',2)
+    +_distRow('├ 本一线下10分',_bD,'#ff8a65',1)
+    +_distRow('└ 仅达本科',_bB,'#90caf9',1)
+    +_distRow(badge('n'),s.byEdge.n||0,'#cfd8dc',0)
+    +((s.byEdge.x||0)?_distRow(badge('x'),s.byEdge.x,'#e2e8f0',0):'')
     +`</div>`;
   h+=`<div class="ov-end">下滑查看完整学情 · 长按 ⌘K 唤出命令面板</div>`;
   return h;
