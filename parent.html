@@ -1355,7 +1355,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="6eab35e3";
+const BUILD="52f682e1";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3034,13 +3034,14 @@ function vOverview(){
   const _bY=s.byEdge.y||0,_bU=s.byEdge.u||0,_bD=s.byEdge.d||0,_bB=s.byEdge.b||0;
   const _yTotal=_bY+_bU;                 // 真实达本一 = 达本一 + 线上10分
   const _bkTotal=_yTotal+_bD+_bB;        // 真实达本科 = 达本一 + 线上10分 + 本一线下10分 + 仅达本科
-  const _distRow=(lab,cnt,col,lv=0)=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0${lv?`;padding-left:${lv*14}px`:''}"><span style="width:${104-lv*10}px;font-size:12px;color:${lv?'var(--mut)':'inherit'}">${lab}</span><div class="bar" style="flex:1"><i style="width:${cnt/s.n*100}%;background:${col}"></i></div><b style="width:24px;text-align:right">${cnt}</b></div>`;
+  const _dot=c=>`<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c};margin-right:7px;vertical-align:middle;flex:none"></i>`;
+  const _distRow=(lab,cnt,col,lv=0)=>`<div style="display:flex;align-items:center;gap:6px;margin:6px 0"><span style="flex:none;width:126px;font-size:12px;white-space:nowrap;color:${lv?'var(--mut)':'inherit'};padding-left:${lv*18}px;box-sizing:border-box">${lab}</span><div class="bar" style="flex:1;min-width:0"><i style="width:${cnt/s.n*100}%;background:${col}"></i></div><b style="flex:none;width:24px;text-align:right">${cnt}</b></div>`;
   h+=`<div class="card"><h3>分布一览</h3>`
     +_distRow(badge('b'),_bkTotal,'#90caf9',0)
-    +_distRow('├ 达本一',_yTotal,'#a5d6a7',1)
-    +_distRow('│  └ 其中线上10分',_bU,'#ffd54f',2)
-    +_distRow('├ 本一线下10分',_bD,'#ff8a65',1)
-    +_distRow('└ 仅达本科',_bB,'#90caf9',1)
+    +_distRow(_dot('#a5d6a7')+'达本一',_yTotal,'#a5d6a7',1)
+    +_distRow(_dot('#ffd54f')+'其中线上10分',_bU,'#ffd54f',2)
+    +_distRow(_dot('#ff8a65')+'本一线下10分',_bD,'#ff8a65',1)
+    +_distRow(_dot('#90caf9')+'仅达本科',_bB,'#90caf9',1)
     +_distRow(badge('n'),s.byEdge.n||0,'#cfd8dc',0)
     +((s.byEdge.x||0)?_distRow(badge('x'),s.byEdge.x,'#e2e8f0',0):'')
     +`</div>`;
