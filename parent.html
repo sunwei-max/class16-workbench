@@ -219,11 +219,11 @@ select.sel{min-width:96px}
 .we-day .today{position:absolute;top:-7px;right:6px;background:#f97316;color:#fff;font-size:9px;padding:1px 5px;border-radius:5px;font-weight:800;font-style:normal}
 .we-note{font-size:11.5px;color:#b45309;background:#fffbeb;border:1px dashed #fcd34d;border-radius:8px;padding:6px 9px;margin-bottom:9px}
 .we-rows{border:1px solid #e6ebf2;border-radius:12px;overflow:hidden}
-.we-row{display:grid;grid-template-columns:82px 56px minmax(0,1fr);align-items:stretch;border-bottom:1px solid #eef2f7}
+.we-row{display:grid;grid-template-columns:92px 46px minmax(0,1fr);align-items:stretch;border-bottom:1px solid #eef2f7}
 .we-row:last-child{border-bottom:0}
 .we-row.we-head{background:#f8fafc;font-size:11px;color:var(--mut);font-weight:700;min-height:27px}
 .we-row>span,.we-row>div{padding:6px;display:flex;align-items:center;font-size:12px;min-width:0}
-.we-row .we-t{justify-content:center;color:var(--mut);font-size:10.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.we-row .we-t{justify-content:center;color:var(--mut);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .we-row .we-p{justify-content:center;font-weight:800;color:#475569;font-size:11px;white-space:nowrap}
 .we-cellwrap{display:flex!important;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 6px!important}
 .we-cell{display:inline-flex;align-items:baseline;gap:6px;border-radius:8px;color:#fff;font-weight:800;font-size:12.5px;padding:6px 9px;box-shadow:0 1px 3px rgba(15,23,42,.12);white-space:nowrap}
@@ -365,7 +365,7 @@ body.ready #skeleton{opacity:0;pointer-events:none;visibility:hidden}
 .py-sd.on{outline:2px solid #0f172a;outline-offset:1px}
 .py-dists .none{font-size:11px;color:#b6c0cf}
 .py-log .lg.sub{color:#fff;font-weight:700}
-.py-addsub{position:absolute;right:-4px;bottom:-4px;min-width:15px;height:15px;line-height:15px;padding:0 2px;border-radius:6px;font-size:9.5px;font-weight:800;color:#fff;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.py-addsub{position:absolute;right:-1px;bottom:-1px;min-width:14px;height:14px;line-height:14px;padding:0 1px;border-radius:5px;font-size:9px;font-weight:800;color:#fff;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .py-tbl-sub{font-size:11px;font-weight:800;padding:1px 7px;border-radius:6px;color:#fff;display:inline-block}
 .py-filter-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;background:#f8fafc;border:1.5px solid #e8edf4;border-radius:11px;padding:8px 10px;font-size:12px;line-height:1.6;color:#334155}
 .py-filter-line b{font-weight:800}
@@ -422,7 +422,7 @@ body.ready #skeleton{opacity:0;pointer-events:none;visibility:hidden}
 .now-box{background:#fff;border-radius:13px;padding:11px 12px;border:1px solid #e6ecfb;min-width:0;box-shadow:0 4px 12px -8px rgba(30,58,138,.15)}
 .now-box small{display:block;font-size:10.5px;color:var(--mut);margin-bottom:3px}
 .now-box b{display:block;font-size:14.5px;font-weight:800;color:#1e293b;line-height:1.25;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.now-box span{display:block;font-size:10.5px;color:#64748b;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-box span{display:block;font-size:10.5px;color:#64748b;margin-top:3px;line-height:1.35;overflow-wrap:anywhere}
 .now-links{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 .now-links a{flex:1;min-width:70px;text-align:center;background:#fff;border:1px solid #dbe4ff;border-radius:10px;padding:7px 4px;font-size:11.5px;font-weight:700;color:var(--c1);cursor:pointer}
 .now-links a:active{transform:scale(.96)}
@@ -1355,7 +1355,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="52f682e1";
+const BUILD="1d3d9888";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
