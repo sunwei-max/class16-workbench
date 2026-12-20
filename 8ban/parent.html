@@ -1355,7 +1355,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="d68692ca";
+const BUILD="9c1caeb5";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3019,9 +3019,25 @@ function vOverview(){
   h+=`<div class="card"><h3>班均分：上场 → ${CUR_EXAM}</h3>
     <div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="width:74px;font-size:12px;color:var(--mut)">${prevExam()||CUR_EXAM}</span><div class="bar" style="flex:1"><i style="width:${s.avgQ/s.maxAvg*100}%;background:#b0bec5"></i></div><b>${s.avgQ}</b></div>
     <div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="width:74px;font-size:12px;color:var(--mut)">${CUR_EXAM}</span><div class="bar" style="flex:1"><i style="width:${s.avg/s.maxAvg*100}%"></i></div><b>${s.avg}</b></div></div>`;
-  h+=`<div class="card"><h3>本一临界生（重点帮扶）</h3>${(s.critUp.concat(s.critDown)).map(n=>`<span class="chip" style="background:${eC(byN(n).e)}" onclick="jumpStu('${n}')">${n}</span>`).join("")||'<div class="empty">无</div>'}</div>`;
+  /* 线上10分(u)分数已≥本一线，本身即达本一；线下10分(d)才是未达线的真临界。
+     分两组列示并标注，避免"已达本一却叫临界生"的语义矛盾。 */
+  const _cu=s.critUp||[],_cd=s.critDown||[];
+  h+=`<div class="card"><h3>本一临界生（重点帮扶）</h3>`
+    +(_cu.length?`<div style="font-size:11px;color:var(--mut);margin:2px 0 4px">已达本一·踩线10分内（稳住）</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${_cu.map(n=>`<span class="chip" style="background:${eC(byN(n).e)}" onclick="jumpStu('${n}')">${n}</span>`).join("")}</div>`:'')
+    +(_cd.length?`<div style="font-size:11px;color:var(--mut);margin:2px 0 4px">未达本一·线下10分内（冲刺）</div><div style="display:flex;flex-wrap:wrap;gap:5px">${_cd.map(n=>`<span class="chip" style="background:${eC(byN(n).e)}" onclick="jumpStu('${n}')">${n}</span>`).join("")}</div>`:'')
+    +((!_cu.length&&!_cd.length)?'<div class="empty">无</div>':'')
+    +`</div>`;
   h+=`<div class="card"><h3>重点关注名单（≥2科成绩差）</h3>${s.focus.map(n=>`<span class="chip" style="background:#fff;border-color:var(--red);color:var(--red)" onclick="jumpStu('${n}')">${n} ${weakIco(byN(n).w,byN(n).wx)}</span>`).join("")||'<div class="empty">无</div>'}</div>`;
-  h+=`<div class="card"><h3>分布一览</h3>${Object.keys(EDGE).map(k=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:104px;font-size:12px">${badge(k)}</span><div class="bar" style="flex:1"><i style="width:${(s.byEdge[k]||0)/s.n*100}%;background:${eC(k)==="#ffffff"?"#e2e8f0":eC(k)}"></i></div><b style="width:24px;text-align:right">${s.byEdge[k]||0}</b></div>`).join("")}</div>`;
+  /* 分布一览：达本一与线上10分是包含关系——线上10分(z≥本一线)也是达本一。
+     故「达本一」栏显示真实达本一人数(y+u)，线上10分作其子项缩进列出，避免重复计数。 */
+  const _byY=s.byEdge.y||0,_byU=s.byEdge.u||0,_byD=s.byEdge.d||0,_yTotal=_byY+_byU;
+  const _distRow=(lab,cnt,col,indent)=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0${indent?';padding-left:14px':''}"><span style="width:${indent?90:104}px;font-size:12px;color:${indent?'var(--mut)':'inherit'}">${lab}</span><div class="bar" style="flex:1"><i style="width:${cnt/s.n*100}%;background:${col}"></i></div><b style="width:24px;text-align:right">${cnt}</b></div>`;
+  h+=`<div class="card"><h3>分布一览</h3>`
+    +_distRow('<span class="badge" style="background:#a5d6a7">达本一</span>',_yTotal,'#a5d6a7',false)
+    +_distRow('└ 其中线上10分',_byU,'#ffd54f',true)
+    +_distRow('<span class="badge" style="background:#ff8a65">本一线下10分</span>',_byD,'#ff8a65',false)
+    +['b','n','x'].map(k=>_distRow(badge(k),s.byEdge[k]||0,eC(k)==="#ffffff"?"#e2e8f0":eC(k),false)).join("")
+    +`</div>`;
   h+=`<div class="ov-end">下滑查看完整学情 · 长按 ⌘K 唤出命令面板</div>`;
   return h;
   function rate(v,t,col){return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:4px"><span>${t}</span><b>${v}</b></div><div class="bar"><i style="width:${v}%;${col?`background:${col}`:""}"></i></div></div>`;}
@@ -3168,7 +3184,7 @@ function profileDiag(s){
      两者可能不一致，文案须标清口径，避免老师误以为「薄弱=班内名次最差却没角标」。 */
   const bestTxt=best?`得分率最高 <b style="color:${SCOL[best]}">${best}</b>（班内第${rk(best)}，${rate(best)}%）`:'';
   const weakTxt=worst&&worst!==best?`得分率最低 <b style="color:${SCOL[worst]}">${worst}</b>（班内第${rk(worst)}${((s.w||[]).includes(worst))?'，弱科⚠':''}）`:'';
-  const edgeMap={y:"已稳达本一，保持优势",u:"本一线上10分临界，重点帮扶",d:"本一线下10分临界，冲刺突破",b:"达本科线",n:"未达本科，需重点关注",x:"暂无成绩数据"};
+  const edgeMap={y:"已稳达本一，保持优势",u:"已达本一·线上10分踩线，稳住优势",d:"未达本一·线下10分临界，冲刺突破",b:"达本科线",n:"未达本科，需重点关注",x:"暂无成绩数据"};
   return {loc:seg.join(' · '),prog,bestTxt,weakTxt,edge:edgeMap[s.e]||'',best,worst};
 }
 /* 达本轨迹一句话（诊断小结用） */
