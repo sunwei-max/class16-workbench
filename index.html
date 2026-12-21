@@ -21,7 +21,10 @@
   --red:#e53935; --ok:#2e7d32;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#f7f9fc 0%,#eef2f8 46%,#e9eef6 100%);background-attachment:fixed;color:var(--ink);min-height:100vh;min-height:var(--vvh,100dvh);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* 抗闪屏(2026-12-21)：原 body 用 background-attachment:fixed + 全屏渐变，iOS Safari/微信 WebView 滚动时每帧重绘整个背景层 → 滑动闪屏。
+   改为 html 承载渐变(随文档滚动一次绘制)、body 透明，视觉一致但滚动不再强制重绘背景。 */
+html{background:linear-gradient(180deg,#f7f9fc 0%,#eef2f8 46%,#e9eef6 100%);background-attachment:scroll}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:transparent;color:var(--ink);min-height:100vh;min-height:var(--vvh,100dvh);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-anchor:none}
 /* 输入框/文本域仍允许选中与输入（仅工作台展示内容禁止长按复制） */
 input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 /* ---------- 头部（紧凑版：一行标题+信息横滑+子导航单行横滑） ---------- */
@@ -1025,15 +1028,11 @@ body.parent .pf-tag.teacher-only{display:none}
 /* 视图切换淡入（一次性：用 inline 触发、刷新重绘不重播，避开 .anim 重播导致的晃动） */
 @keyframes viewIn{from{opacity:.5;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#main{animation:none!important}}
-/* 性能懒渲染：屏外卡片跳过渲染；含 canvas 的卡片排除（其 clientWidth 需真实布局，否则图表绘制尺寸异常）；
-   不支持 :has / content-visibility 的旧浏览器会整体忽略此规则，安全退化 */
-.card:not(:has(canvas)){content-visibility:auto;contain-intrinsic-size:auto 300px}
-/* 作业页记录卡高度差异极大（展开后几十上百个 chip），content-visibility 的 300px 占位估算严重失配，
-   滚动进出视口时反复重排 → 上下滑动闪烁。作业页卡片关闭懒渲染，换取稳定滚动高度（不闪优先于懒渲染收益）。 */
-#main[data-view="hw"] .card{content-visibility:visible;contain-intrinsic-size:none}
-/* 早读页同理：点选区59张卡片高度密集、屏外懒渲染会在滚动进出视口时重排闪烁，
-   且展示板需随时可见（投屏/截图），关闭懒渲染。 */
-#main[data-view="rd"] .card{content-visibility:visible;contain-intrinsic-size:none}
+/* 抗闪屏(2026-12-21 全站)：content-visibility:auto + 固定 300px 占位在卡片高度参差不齐时，
+   滚动进出视口会反复重排 → 上下滑动闪烁。此前仅 hw/rd 两页关闭，其余 24 视图仍会闪。
+   全站卡片总量仅 66 张、规模极小，屏外懒渲染收益可忽略，故全局关闭懒渲染(不闪优先)。
+   含 canvas 图表卡的 clientWidth 本就需真实布局，关闭后一并受益。 */
+.card{content-visibility:visible;contain-intrinsic-size:none}
 
 /* 座位工具栏常驻（≥600px 平板/窄窗/桌面）：吸附在 sticky 顶栏下方，滚到底时不被顶栏盖住，
    否则点「手动调整」会穿透到顶栏里的分组导航，看起来像页面乱跳。手机(<600px)保持原样，用户已认可。
@@ -1476,7 +1475,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="dcaddbc0";
+const BUILD="7406b337";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
