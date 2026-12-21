@@ -497,6 +497,44 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 /* 随机点名 弹层 */
 #randMask{position:fixed;inset:0;background:linear-gradient(135deg,rgba(30,58,138,.94),rgba(109,40,217,.94));z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff}
 #randMask.show{display:flex;animation:up .25s ease both}
+/* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ---------- */
+.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px;margin-top:10px}
+.rd-pill{border:2px solid #dbe2ea;border-radius:12px;background:#fff;padding:9px 6px;text-align:center;transition:background .15s,border-color .15s}
+.rd-pill .nm{font-size:15px;font-weight:800;display:block;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-pill .btns{display:flex;gap:5px;justify-content:center}
+.rd-pill button{flex:1;min-width:0;font-size:12px;font-weight:800;padding:5px 2px;border-radius:8px;border:1.5px solid #e2e8f0;background:#fff;cursor:pointer;white-space:nowrap}
+.rd-pill button.up{color:#2e7d32;border-color:#a5d6a7}
+.rd-pill button.dn{color:#c62828;border-color:#ef9a9a}
+.rd-pill.good{background:#e8f5e9;border-color:#43a047}
+.rd-pill.good .nm{color:#2e7d32}
+.rd-pill.weak{background:#fff3e0;border-color:#fb8c00}
+.rd-pill.weak .nm{color:#e65100}
+.rd-pill.good button.up{background:#2e7d32;color:#fff;border-color:#2e7d32}
+.rd-pill.weak button.dn{background:#c62828;color:#fff;border-color:#c62828}
+.rd-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.rd-stats span{font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
+.rd-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.rd-col{border-radius:16px;padding:14px;min-height:160px}
+.rd-col.good{background:linear-gradient(160deg,#e8f5e9,#c8e6c9);border:2px solid #43a047}
+.rd-col.weak{background:linear-gradient(160deg,#fff3e0,#ffe0b2);border:2px solid #fb8c00}
+.rd-col h4{font-size:16px;font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.rd-col.good h4{color:#1b5e20}.rd-col.weak h4{color:#e65100}
+.rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.rd-name{font-size:clamp(20px,4.4vw,30px);font-weight:900;padding:8px 14px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25}
+.rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
+.rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
+@media(max-width:520px){.rd-board{grid-template-columns:1fr}.rd-name{font-size:26px}}
+/* 全屏展示遮罩（投屏专用，独立节点不受 main 重建影响） */
+#rdMask{position:fixed;inset:0;background:linear-gradient(135deg,#0b1e4d 0%,#2b1055 100%);z-index:210;display:none;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 20px;color:#fff}
+#rdMask.show{display:flex}
+#rdMask .rdm-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#rdMask .rdm-ttl{font-size:clamp(22px,4.5vw,44px);font-weight:900;letter-spacing:2px}
+#rdMask .rdm-x{font-size:26px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:50%;width:48px;height:48px;cursor:pointer;flex:none;line-height:44px;text-align:center}
+#rdMask .rd-board{flex:1;gap:16px;margin-top:0}
+#rdMask .rd-col{padding:20px;border-radius:20px;min-height:0;display:flex;flex-direction:column}
+#rdMask .rd-col h4{font-size:clamp(20px,3.6vw,34px)}
+#rdMask .rd-name{font-size:clamp(26px,5vw,58px);padding:12px 22px}
+@media(max-width:520px){#rdMask .rd-board{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#rdMask .rd-name{font-size:clamp(24px,7vw,40px)}}
 #randName{font-size:62px;font-weight:900;letter-spacing:4px;text-shadow:0 6px 26px rgba(0,0,0,.4);line-height:1.1}
 #randName.pop{animation:pop .42s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.16)}100%{transform:scale(1);opacity:1}}
@@ -958,6 +996,9 @@ body.parent .pf-tag.teacher-only{display:none}
 /* 作业页记录卡高度差异极大（展开后几十上百个 chip），content-visibility 的 300px 占位估算严重失配，
    滚动进出视口时反复重排 → 上下滑动闪烁。作业页卡片关闭懒渲染，换取稳定滚动高度（不闪优先于懒渲染收益）。 */
 #main[data-view="hw"] .card{content-visibility:visible;contain-intrinsic-size:none}
+/* 早读页同理：点选区59张卡片高度密集、屏外懒渲染会在滚动进出视口时重排闪烁，
+   且展示板需随时可见（投屏/截图），关闭懒渲染。 */
+#main[data-view="rd"] .card{content-visibility:visible;contain-intrinsic-size:none}
 
 /* 座位工具栏常驻（≥600px 平板/窄窗/桌面）：吸附在 sticky 顶栏下方，滚到底时不被顶栏盖住，
    否则点「手动调整」会穿透到顶栏里的分组导航，看起来像页面乱跳。手机(<600px)保持原样，用户已认可。
@@ -1230,6 +1271,12 @@ tr.rowc:active{background:#eef2ff}
 <!-- 随机点名 抽取弹层 -->
 <div id="randMask"><span id="randClose" onclick="randClose()">✕</span><div id="randName">准备</div><div id="randSub">点击下方按钮开始随机点名</div></div>
 
+<!-- 早读之星 全屏展示遮层（投屏用） -->
+<div id="rdMask">
+  <div class="rdm-hd"><div class="rdm-ttl">📣 早读之星 · <span id="rdmDate"></span></div><span class="rdm-x" onclick="rdFullClose()">✕</span></div>
+  <div id="rdMaskBoard"></div>
+</div>
+
 <!-- 成绩单科详情 弹层 -->
 <div id="scDetailMask" class="sd-mask" onclick="if(event.target===this)scDetailClose()">
   <div class="sd-card">
@@ -1385,7 +1432,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="e9eb8294";
+const BUILD="906406c6";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1918,11 +1965,11 @@ document.addEventListener("click",e=>{
 const TABS=[
   {k:"ov", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>', label:"概览", items:["ov"]},
   {k:"sc", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 14 3.5-3.5 3 3L20 6"/></svg>', label:"成绩", items:["sc","hs","pf","wk","sj","rp","tr"]},
-  {k:"cl", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>', label:"班级", items:["st","roll","rand","py","tg","duty"]},
+  {k:"cl", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>', label:"班级", items:["st","roll","rand","rd","py","tg","duty"]},
   {k:"tt", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>', label:"课表", items:["tt","we","zx"]},
   {k:"rc", ic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 2v3h6V2"/><path d="M8 11h8M8 15h5"/></svg>', label:"记录", items:["hw","pt","chat","disc","rec","memo","todo","backup"]},
 ];
-const FNAME={ov:"概览",sc:"成绩",hs:"历次总表",pf:"一生一档",wk:"弱科补差",sj:"学科分析",rp:"家长通报",tr:"趋势分析",st:"座位表",roll:"点名",rand:"随机点名",py:"培优补差",tg:"目标生",duty:"值日表",tt:"课程表",we:"周末课表",zx:"作息",hw:"作业",pt:"积分",chat:"谈心",disc:"违纪",rec:"抽背",memo:"备忘录",todo:"待办",backup:"备份"};
+const FNAME={ov:"概览",sc:"成绩",hs:"历次总表",pf:"一生一档",wk:"弱科补差",sj:"学科分析",rp:"家长通报",tr:"趋势分析",st:"座位表",roll:"点名",rand:"随机点名",rd:"早读之星",py:"培优补差",tg:"目标生",duty:"值日表",tt:"课程表",we:"周末课表",zx:"作息",hw:"作业",pt:"积分",chat:"谈心",disc:"违纪",rec:"抽背",memo:"备忘录",todo:"待办",backup:"备份"};
 const TAB_OF={}; TABS.forEach(t=>t.items.forEach(k=>TAB_OF[k]=t.k));
 let CUR_TAB="ov";
 function switchTab(k){const t=TABS.find(x=>x.k===k);if(t)go(t.items[0]);}
@@ -1940,8 +1987,8 @@ function renderTabBadges(){
 /* ---------- 命令面板（Ctrl/Cmd+K）：跳转视图 / 查学生 / 切考试 ---------- */
 let PA_ITEMS=[], PA_SEL=0;
 /* 各视图独立图标 + 一句话说明，避免命令列表内图标/副标题雷同、难以分辨 */
-const VICON={ov:"🏠",sc:"📊",hs:"📋",pf:"👤",wk:"🎯",sj:"📚",rp:"📣",tr:"📈",st:"🪑",roll:"✋",rand:"🎲",py:"🌟",tg:"🎖",duty:"🧹",tt:"🗓",we:"📅",zx:"⏰",hw:"📝",pt:"💯",chat:"💬",disc:"⚠️",rec:"📖",memo:"📌",todo:"✅",backup:"💾"};
-const VDESC={ov:"班级总览·学情仪表盘",sc:"成绩明细·排名筛选",hs:"历次总表·逐场对比",pf:"学生个人档案",wk:"弱科补差名单",sj:"学科能力画像",rp:"家长通报稿",tr:"趋势与进步分析",st:"座位表·智能排座",roll:"课堂点名记录",rand:"随机抽选学生",py:"培优补差记录",duty:"班级值日安排",tt:"周课表",we:"周末课表",zx:"作息时间表",hw:"作业登记",pt:"班级积分",chat:"谈心谈话",disc:"违纪台账·内部记录",rec:"抽背登记",memo:"备忘录",todo:"待办清单",backup:"数据导入/备份"};
+const VICON={ov:"🏠",sc:"📊",hs:"📋",pf:"👤",wk:"🎯",sj:"📚",rp:"📣",tr:"📈",st:"🪑",roll:"✋",rand:"🎲",rd:"📣",py:"🌟",tg:"🎖",duty:"🧹",tt:"🗓",we:"📅",zx:"⏰",hw:"📝",pt:"💯",chat:"💬",disc:"⚠️",rec:"📖",memo:"📌",todo:"✅",backup:"💾"};
+const VDESC={ov:"班级总览·学情仪表盘",sc:"成绩明细·排名筛选",hs:"历次总表·逐场对比",pf:"学生个人档案",wk:"弱科补差名单",sj:"学科能力画像",rp:"家长通报稿",tr:"趋势与进步分析",st:"座位表·智能排座",roll:"课堂点名记录",rand:"随机抽选学生",rd:"早读声音表扬·大屏展示",py:"培优补差记录",duty:"班级值日安排",tt:"周课表",we:"周末课表",zx:"作息时间表",hw:"作业登记",pt:"班级积分",chat:"谈心谈话",disc:"违纪台账·内部记录",rec:"抽背登记",memo:"备忘录",todo:"待办清单",backup:"数据导入/备份"};
 function paBuild(){
   const views=TABS.flatMap(t=>t.items.map(k=>({ic:VICON[k]||t.ic,kind:"视图",t:FNAME[k],s:VDESC[k]||t.label,act:()=>{go(k);}})));
   const exams=DATA.meta.examOrder.map(e=>({ic:"📊",kind:"考试",t:e,s:"切换为当前考试场次",act:()=>setExam(e)}));
@@ -2045,6 +2092,7 @@ function boot(){
   function closeModals(){
     ["ttModal","impModal","shareLinkMask","scDetailMask"].forEach(id=>{const e=document.getElementById(id);if(e)e.classList.remove("show");});
     const rm=document.getElementById("randMask"); if(rm&&rm.classList.contains("show")&&typeof randClose==="function")randClose();
+    const rd=document.getElementById("rdMask"); if(rd&&rd.classList.contains("show")&&typeof rdFullClose==="function")rdFullClose();
     const nm=document.getElementById("newsModal"); if(nm&&nm.classList.contains("show")&&typeof closeNewsModal==="function")closeNewsModal();
   }
   window.addEventListener("keydown",e=>{
@@ -2567,7 +2615,7 @@ function refreshExamUI(){
   const eb=document.getElementById("examBar");
   document.querySelectorAll("#examBar button").forEach(b=>b.classList.toggle("on",b.dataset.e===CUR_EXAM));
 }
-const VIEWS={ov:vOverview,sc:vScores,hs:vHist,pf:vProfile,py:vPeiyou,wk:vWeak,st:vSeat,sj:vSubject,rp:vReport,tr:vTrend,roll:vRoll,rand:vRandomRoll,hw:vHomework,pt:vPoints,chat:vChat,disc:vDiscipline,rec:vRecite,duty:vDuty,tt:vTimetable,we:vWeekend,zx:vZuoxi,memo:vMemo,todo:vTodo,backup:vBackup,tg:vTargets};
+const VIEWS={ov:vOverview,sc:vScores,hs:vHist,pf:vProfile,py:vPeiyou,wk:vWeak,st:vSeat,sj:vSubject,rp:vReport,tr:vTrend,roll:vRoll,rand:vRandomRoll,rd:vReading,hw:vHomework,pt:vPoints,chat:vChat,disc:vDiscipline,rec:vRecite,duty:vDuty,tt:vTimetable,we:vWeekend,zx:vZuoxi,memo:vMemo,todo:vTodo,backup:vBackup,tg:vTargets};
 function decoH3(){
   const EMO=/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{203C}\u{2049}\u{2122}\u{2139}\u{24C2}\u{3030}\u{303D}\u{3297}\u{3299}\u{2B50}\u{2728}\u{2757}]+/u;
   document.querySelectorAll("#app h3").forEach(h=>{
@@ -2589,6 +2637,7 @@ function decoH3(){
 
 function go(t){
   closeHistory();  /* 切页即关历史弹层，避免座位/课表预览串页 */
+  if(t!=="rd"&&typeof rdFullClose==="function")rdFullClose();  /* 离开早读页即关全屏展示遮层 */
   if(ZX_TIMER){clearInterval(ZX_TIMER);ZX_TIMER=null;}  /* 离开作息页即停定时器 */
   if(TT_TIMER){clearInterval(TT_TIMER);TT_TIMER=null;}  /* 离开课表页即停定时器 */
   if(PARENT&&t!=="pf"){t="pf";toast("家长版仅支持查询孩子成绩");}  /* 家长版锁定：只能查一生一档 */
@@ -5190,7 +5239,7 @@ function exportJsonBackup(){
     chat:LS("g8_chat",[]),disc:LS("g8_disc",[]),recite:LS("g8_recite",[]),
     memo:LS("g8_memo",[]),todo:LS("g8_todo",[]),tt:getTT(),
     seat:LS("g8_seat",null),seatBz:LS("g8_seat_bz",false),seatMirror:LS("g8_seat_mirror",false),
-    sched:LS("g8_sched",null),pbind:LS("g8_pbind",null)};
+    sched:LS("g8_sched",null),pbind:LS("g8_pbind",null),read:LS("g8_read",{})};
   download(`高三${d._cls}班_数据备份_${todayStr()}.json`,JSON.stringify(d,null,2));
 }
 /* 导入 JSON 备份：先确认再逐键覆盖，导入后 reload 让启动逻辑重建内存态。
@@ -5199,10 +5248,10 @@ function importBackup(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{
     const d=JSON.parse(r.result);
-    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"]].filter(([k])=>d[k]!=null);
+    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"]].filter(([k])=>d[k]!=null);
     if(!names.length)throw 0;
     if(!confirm(`用该备份覆盖本机数据？将恢复：${names.map(x=>x[1]).join("、")}。\n当前这些数据会被替换，请先确认已保存现有内容。`)){inp.value="";return;}
-    const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind"};
+    const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind",read:"g8_read"};
     names.forEach(([k])=>LSset(map[k],d[k]));
     toast(`📦 已恢复 ${names.length} 类数据`);setTimeout(()=>location.reload(),300);
   }catch(e){alert("导入失败：文件格式错误");}inp.value="";};
@@ -6308,6 +6357,100 @@ function randDraw(){
   mask._tick=tick;mask._stop=stop;
 }
 function randClose(){const mask=document.getElementById("randMask");clearInterval(mask._tick);clearTimeout(mask._stop);mask._tick=null;mask._stop=null;mask.classList.remove("show");}
+
+/* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ----------
+   数据：g8_read = { [date]: { good:[{n,t}], weak:[{n,t}] } }，按天存、当天每生仅一状态。
+   积分：每条早读流水 hwId="rd:<date>:<name>"，切换状态先撤旧流水再记新流水，净值始终正确。
+   名单口径走 roster()（已排除转出学生）；点选区固定座位序，支持拼音检索。 */
+let RD_DATE=todayStr();
+let RD_SEARCH="";
+function rdDay(d){const all=LS("g8_read",{});const day=all[d||RD_DATE]||{good:[],weak:[]};day.good=day.good||[];day.weak=day.weak||[];return day;}
+function rdStateOf(name,d){const day=rdDay(d);if(day.good.some(x=>x.n===name))return"good";if(day.weak.some(x=>x.n===name))return"weak";return"";}
+function rdStateCount(){const day=rdDay();return {good:day.good.length,weak:day.weak.length};}
+/* 点选：再点同一类=取消；good↔weak 直接切换。积分增量同步，局部重绘不整页刷新。 */
+function rdMark(name,kind){
+  const all=LS("g8_read",{}), day=all[RD_DATE]||{good:[],weak:[]};
+  day.good=day.good||[];day.weak=day.weak||[];
+  const cur=rdStateOf(name), next=(cur===kind)?"":kind;
+  day.good=day.good.filter(x=>x.n!==name);day.weak=day.weak.filter(x=>x.n!==name);
+  if(next)day[next].push({n:name,t:Date.now()});
+  all[RD_DATE]=day;LSset("g8_read",all);
+  const key="rd:"+RD_DATE+":"+name;
+  const PT=LS("g8_pt",[]).filter(e=>e.hwId!==key);   /* 撤销该生当天旧早读流水 */
+  if(next==="good")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:2,reason:"早读声音响亮",source:"praise",hwId:key});
+  else if(next==="weak")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:-2,reason:"早读声音偏小",source:"critic",hwId:key});
+  LSset("g8_pt",PT);
+  rdRepaint();
+}
+/* 局部重绘：点选区 + 展示板 + 统计 + 全屏遮层（若开着），不重建整页，消除抖动 */
+function rdRepaint(){
+  const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
+  const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
+  const st=rdStateCount();
+  const g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
+  if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
+  const mask=document.getElementById("rdMask");
+  if(mask&&mask.classList.contains("show"))rdFillMask();
+  renderTabBadges();
+}
+/* 点选名单：座位序 + 拼音检索；每生两张大按钮 🔊响亮 / 🔉偏小，已选高亮 */
+function rdPickHTML(){
+  const names=hwSortNames(roster()).filter(n=>hwNameMatch(n,RD_SEARCH));
+  if(!names.length)return `<div class="empty">无匹配学生</div>`;
+  return `<div class="rd-grid">${names.map(n=>{
+    const st=rdStateOf(n);
+    return `<div class="rd-pill ${st}"><span class="nm">${n}</span><div class="btns">
+      <button class="up" onclick="rdMark('${n}','good')" title="声音响亮·表扬+2">🔊 响亮</button>
+      <button class="dn" onclick="rdMark('${n}','weak')" title="声音偏小·提醒−2">🔉 偏小</button></div></div>`;
+  }).join("")}</div>`;
+}
+/* 展示板：左右两栏，直接写名字（不加评价词），新点的排前；点击名字可撤下 */
+function rdBoardHTML(){
+  const day=rdDay();
+  const cell=a=>`<span class="rd-name" onclick="rdMark('${a.n}','${'good'}')" title="点击撤下">${a.n}</span>`;
+  const cellW=a=>`<span class="rd-name" onclick="rdMark('${a.n}','weak')" title="点击撤下">${a.n}</span>`;
+  const good=day.good.slice().reverse().map(cell).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
+  const weak=day.weak.slice().reverse().map(cellW).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
+  return `<div class="rd-board">
+    <div class="rd-col good"><h4>🌟 读书声响亮 <span style="margin-left:auto;font-size:.72em">${day.good.length}人</span></h4><div class="rd-names">${good}</div></div>
+    <div class="rd-col weak"><h4>📢 读书声音偏小 <span style="margin-left:auto;font-size:.72em">${day.weak.length}人</span></h4><div class="rd-names">${weak}</div></div>
+  </div>`;
+}
+function rdOnSearch(v){RD_SEARCH=v;const p=document.getElementById("rdPick");if(p)p.innerHTML=rdPickHTML();const s=document.getElementById("rdSearch");if(s)s.value=v;}
+function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();}
+function rdFullOpen(){const m=document.getElementById("rdMask");if(!m)return;rdFillMask();m.classList.add("show");}
+function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");}
+function rdFillMask(){
+  const d=document.getElementById("rdmDate");if(d)d.textContent=RD_DATE;
+  const b=document.getElementById("rdMaskBoard");if(b)b.innerHTML=rdBoardHTML();
+}
+function rdClear(){
+  const day=rdDay(),n=day.good.length+day.weak.length;
+  if(!n){toast("暂无早读记录");return;}
+  if(!confirm(`清空 ${RD_DATE} 的早读记录？${n} 人的表扬/提醒会全部撤下，对应积分一并撤销。`))return;
+  const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
+  const pre="rd:"+RD_DATE+":";
+  LSset("g8_pt",LS("g8_pt",[]).filter(e=>!(e.hwId&&e.hwId.indexOf(pre)===0)));
+  refresh();
+}
+function vReading(){
+  const st=rdStateCount();
+  let h=`<div class="card"><h3>📣 早读之星 · 声音上墙</h3>
+    <div class="toolbar">
+      <input class="sel" id="rdDate" type="date" value="${RD_DATE}" onchange="rdSetDate(this.value)" style="max-width:150px">
+      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800" onclick="rdFullOpen()">🖥 全屏展示</button>
+      <button class="bigbtn" style="background:#fff;color:#ef5350;border-color:#fecaca;flex:0;min-width:96px" onclick="rdClear()">🧹 清空本日</button>
+    </div>
+    <div class="rd-stats"><span style="background:#e8f5e9;color:#2e7d32;border:1.5px solid #a5d6a7">🌟 响亮 <b id="rdGoodN">${st.good}</b> 人</span><span style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80">📢 偏小 <b id="rdWeakN">${st.weak}</b> 人</span></div>
+    <div class="note" style="display:block;margin-top:8px">点名字下按钮：🔊 响亮＝表扬 +2 分，🔉 偏小＝提醒 −2 分，自动计入班级积分（再点同一按钮撤下、改点另一按钮改分）。「全屏展示」投到大屏幕，名字直接上墙。</div>
+  </div>`;
+  h+=`<div class="card"><h3>👆 点击学生</h3>
+    <input id="rdSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr" value="${RD_SEARCH.replace(/"/g,'&quot;')}" style="width:100%" oninput="rdOnSearch(this.value)">
+    <div id="rdPick">${rdPickHTML()}</div>
+  </div>`;
+  h+=`<div class="card"><h3>🖥 展示板（投屏画面）</h3><div id="rdBoard">${rdBoardHTML()}</div></div>`;
+  return h;
+}
 
 /* ---------- 课程表（单元格可编辑 + 学科聚焦高亮，本地保存） ---------- */
 const TT_EXTRA=["自习","空","班会","活动","考试"];
