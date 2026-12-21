@@ -1380,7 +1380,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="0c5e92cc";
+const BUILD="a57d8d16";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -1782,14 +1782,34 @@ function hwNameMatch(n,q){
   const py=(DATA.meta.initials||{})[n]||"", sm=(DATA.meta.initials||{})[n+"@sm"]||"";
   return n.toLowerCase().includes(q)||py.includes(q)||sm.includes(q);
 }
-/* 按当前排序档排列 chip 名单：拼音序用注入的全拼；其余保持 roster 座位序 */
-function hwSortNames(names){
-  if(HW_SORT!=="pinyin")return names.slice();
-  const ini=DATA.meta.initials||{};
-  return names.slice().sort((a,b)=>{
-    const pa=ini[a]||a, pb=ini[b]||b;
-    return pa.localeCompare(pb,"en");
+/* 座位表三大组顺序：列1-3(左组) → 列4-6(中组) → 列7-9(右组)，组内按排从上到下；
+   讲台前两人随后，未入座学生排最后（不丢人）。照搬座位表 3-3-3 走道布局。 */
+function hwSeatOrder(){
+  const st=seatData();
+  const grp=[[],[],[]];
+  (st.rows||[]).forEach(row=>{
+    (row.slice(1)||[]).forEach((n,i)=>{ if(n&&n!=="空座"&&i<9) grp[Math.floor(i/3)].push(n); });
   });
+  const seated=[...grp[0],...grp[1],...grp[2]];
+  (st.front||[]).forEach(n=>{ if(n&&n!=="空座") seated.push(n); });
+  const inSeat=new Set(seated);
+  const rest=allStudentNames().filter(n=>!inSeat.has(n));   /* 未入座（转学生等）补末尾 */
+  return [...seated,...rest];
+}
+/* 按当前排序档排列 chip 名单：拼音序用注入全拼；座位序照搬座位表三大组；未交优先保持原名单序 */
+function hwSortNames(names){
+  if(HW_SORT==="seat"){
+    const order=hwSeatOrder(), pos=new Map(order.map((n,i)=>[n,i]));
+    return names.slice().sort((a,b)=>(pos.has(a)?pos.get(a):1e9)-(pos.has(b)?pos.get(b):1e9));
+  }
+  if(HW_SORT==="pinyin"){
+    const ini=DATA.meta.initials||{};
+    return names.slice().sort((a,b)=>{
+      const pa=ini[a]||a, pb=ini[b]||b;
+      return pa.localeCompare(pb,"en");
+    });
+  }
+  return names.slice();
 }
 /* 局部重渲染单条作业记录（不重建整页，消除抖动 + 保住滚动位置/输入草稿） */
 function hwRepaint(id){
