@@ -1508,7 +1508,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="c74ca8e5";
+const BUILD="d1894157";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -2150,7 +2150,14 @@ function boot(){
   /* 同步：本机若已存链接且自动同步未关，开机即在后台自动重连（只需手动连接一次） */
   if(LS("g16_sync_auto","1")!=="0" && LS("g16_sync_url",""))setTimeout(SYNC_autoconn,120);
   /* 早读之星实时同步：固定班级 topic 自动连接（无需口令），手机/电脑打开即连，retain 推最新名单。家长版不连。 */
-  if(!PARENT && typeof RD_mqttConnect==="function")setTimeout(RD_mqttConnect,200);
+  if(!PARENT && typeof RD_mqttConnect==="function"){
+    setTimeout(RD_mqttConnect,200);
+    /* 回前台自愈：手机锁屏/切后台后 WebSocket 可能半死(readyState 仍 1 但消息已丢)或错过消息。
+       回前台时对已连线路重发 SUBSCRIBE（broker 会再推一次 retain 最新名单 → 手机/电脑两端对齐），断线立即重连。
+       解决「手机清了电脑没清」「锁屏后不同步」。 */
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden && typeof RD_rewake==="function") RD_rewake(); });
+    window.addEventListener("pageshow",()=>{ if(typeof RD_rewake==="function") RD_rewake(); });
+  }
   renderSyncBar();   /* 同步状态胶囊（同步时间显示在顶部标题栏） */
   /* 云端后台：启动拉取 + 多端同步（不可达自动回退本地，不影响首屏） */
   if(cloudBase()){
@@ -2198,6 +2205,19 @@ function boot(){
     let reloaded=false;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloaded&&hadController){reloaded=true;captureReloadDraft();location.reload();}});
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{if(r&&r.waiting&&!reloaded){r.waiting.postMessage('skip');}}).catch(()=>{});
+  }catch(e){}}
+  /* 版本自检自愈：极端情况下（SW 更新失败/旧页被强缓存）手机会长期停在旧版、看不到任何新修复。
+     开机拉 tiny version.json（no-store）：线上 BUILD 与本页不同 → 注销 SW + 清空所有缓存 + 带版本参数重载。
+     sessionStorage 防死循环：同一 BUILD 只自愈一次。 */
+  if(!PARENT && /^https?:$/.test(location.protocol)){try{
+    fetch('./version.json?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
+      if(v&&v.build&&v.build!==BUILD&&sessionStorage.getItem('__ver_fix')!==v.build){
+        sessionStorage.setItem('__ver_fix',v.build);
+        const go2=()=>{try{location.replace(location.pathname+'?v='+v.build+location.hash);}catch(e){try{location.reload();}catch(_){}}};
+        const p1=(navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(x=>x.unregister()))):Promise.resolve());
+        p1.then(()=>window.caches?caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))):null).catch(()=>{}).then(()=>setTimeout(go2,60));
+      }else if(v&&v.build){try{sessionStorage.removeItem('__ver_fix');}catch(e){}}
+    }).catch(()=>{});
   }catch(e){}}
   /* 首屏骨架屏淡出：预留极短帧让占位先绘制，再平滑过渡到真实内容（app 式加载观感） */
   setTimeout(()=>{document.body.classList.add("ready");},120);
@@ -6510,6 +6530,18 @@ function RD_openConn(cn){
   }catch(e){if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);}
 }
 function RD_mqttConnect(){if(RD_conns.length)return;SYNC_BROKERS.forEach(b=>{var cn={cfg:b,ws:null,ready:false,timer:null};RD_conns.push(cn);RD_openConn(cn);});}
+/* 回前台自愈：已连线路重发 SUBSCRIBE（MQTT 对重复订阅会再推一次 retained → 拉到最新名单，两端对齐）；
+   半死/断开的线路立即重连。只拉不推：retain 为准，避免旧页面覆盖别端的新状态。 */
+function RD_rewake(){
+  if(!RD_conns.length){RD_mqttConnect();return;}
+  RD_conns.forEach(cn=>{
+    try{
+      if(cn.ws&&cn.ws.readyState===1){ cn.ws.send(RD_subPacket()); }
+      else if(!cn.ws||cn.ws.readyState>1){ if(cn.timer)clearTimeout(cn.timer); RD_openConn(cn); }
+    }catch(e){}
+  });
+  RD_syncBadge();
+}
 /* 发布全量当天名单（retain）：手机点完，已连同一 topic 的大屏秒收到；后打开的大屏也能收到最新状态 */
 function RD_publish(){
   if(!RD_anyReady()){RD_pubOnReady=true;RD_mqttConnect();RD_syncBadge();return false;}
@@ -6696,7 +6728,8 @@ function rdClear(){
     const isRd=e=>e&&typeof e.hwId==="string"&&e.hwId.indexOf(pre)===0;   /* 类型守卫：脏数据 hwId 非字符串不致崩溃 */
     LS("g16_pt",[]).filter(isRd).forEach(e=>PT_markDel(e.id));
     LSset("g16_pt",LS("g16_pt",[]).filter(e=>!isRd(e)));
-    rdRepaint();RD_publish();   /* 清空也同步到大屏 */
+    rdRepaint();
+    if(!RD_publish()) RD_syncBadge("本机已清空·连上自动同步");   /* 未连接也排队(RD_pubOnReady)，CONNACK 到达自动补发 */
   });
 }
 function vReading(){
