@@ -529,7 +529,8 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-col.weak{background:linear-gradient(160deg,#fff3e0,#ffe0b2);border:2px solid #fb8c00}
 .rd-col h4{font-size:clamp(17px,3vw,22px);font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .rd-col.good h4{color:#1b5e20}.rd-col.weak h4{color:#e65100}
-.rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.rd-names::-webkit-scrollbar{display:none}
 .rd-name{font-size:clamp(18px,3.2vw,26px);font-weight:900;padding:7px 12px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25;white-space:nowrap;max-width:100%}
 .rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
 .rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
@@ -546,11 +547,15 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rdm-btn.red{background:rgba(239,68,68,.28);border-color:#f87171}
 #rdmBoard{flex:1;min-height:0;display:flex;margin-top:0}
 #rdmBoard>.rd-board{flex:1;width:100%;height:100%;margin-top:0;gap:14px;overflow:hidden}
-#rdmBoard .rd-col{min-height:0;overflow:hidden;padding:18px;display:flex;flex-direction:column;border-radius:20px}
-#rdmBoard .rd-names{overflow-y:auto;align-content:flex-start;overscroll-behavior:contain}
+/* 抗截断(2026-12-21)：全屏展板解除普通页继承的 max-height:340px 封顶，吃满 #rdmBoard 的 flex 空间，
+   名字多时自动按列铺开、不出现滚动条；仅当人数极端多(超出整块展板)才内部滚动，且滚动条已隐藏。 */
+#rdmBoard .rd-col{min-height:0;max-height:none;overflow:hidden;padding:18px;display:flex;flex-direction:column;border-radius:20px}
+#rdmBoard .rd-names{overflow-y:auto;align-content:flex-start;overscroll-behavior:contain;scrollbar-width:none}
+#rdmBoard .rd-names::-webkit-scrollbar{display:none}
 #rdmBoard .rd-col h4{font-size:clamp(18px,2.8vw,32px)}
 #rdmBoard .rd-name{font-size:clamp(20px,3.2vw,42px);padding:8px 15px}
-.rdm-pick{flex:none;max-height:30vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
+/* 底部点选条压缩：30vh→20vh，把腾出的空间全给上半展板；内容仍可内部滚动 */
+.rdm-pick{flex:none;max-height:20vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
 .rdm-pick-hd{font-size:13px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:flex;align-items:center;gap:8px}
 .rdm-minis{display:flex;flex-wrap:wrap;gap:5px}
 .rdm-chip{display:inline-flex;align-items:center;border-radius:9px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(11px,1.3vw,14px);font-weight:800}
@@ -567,7 +572,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 @media(max-width:520px){
   #rdmBoard>.rd-board{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
   #rdmBoard .rd-name{font-size:clamp(24px,8vw,44px)}
-  .rdm-pick{max-height:32vh}
+  .rdm-pick{max-height:24vh}
   .rdm-bar .rdm-ttl{font-size:clamp(15px,4.2vw,20px)}
   .rdm-bar .rdm-sync{font-size:10px;padding:4px 7px}
   .rdm-bar .rdm-btn{padding:6px 10px;font-size:12px}
@@ -1476,7 +1481,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="7406b337";
+const BUILD="c3ab7776";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
