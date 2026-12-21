@@ -1,5 +1,5 @@
 // 高三8班工作台 Service Worker —— 缓存优先(秒开) + 版本更新自动重载 + 离线兜底
-const CACHE = 'g8-workbench-v1-1144a5fc';
+const CACHE = 'g8-workbench-v1-4434728e';
 const ASSETS = ['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./sw.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
