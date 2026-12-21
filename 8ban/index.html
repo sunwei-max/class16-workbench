@@ -558,13 +558,15 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 #rdmBoard .rd-names::-webkit-scrollbar{display:none}
 #rdmBoard .rd-col h4{font-size:clamp(18px,2.8vw,32px)}
 #rdmBoard .rd-name{font-size:clamp(20px,3.2vw,42px);padding:8px 15px}
-/* 底部点选条压缩：30vh→20vh，把腾出的空间全给上半展板；内容仍可内部滚动 */
-.rdm-pick{flex:none;max-height:20vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
+/* 底部点选条：等宽网格排整齐（每格等宽、名字居中）、高度随内容自适应，不再出现滚动条；
+   名字多时由上方展板(flex:1)自动让位；滚动条彻底隐藏仅作极端兜底 */
+.rdm-pick{flex:none;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;margin-top:10px;padding:10px 12px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
+.rdm-pick::-webkit-scrollbar{display:none}
 .rdm-pick-hd{font-size:13px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-.rdm-minis{display:flex;flex-wrap:wrap;gap:5px}
-.rdm-chip{display:inline-flex;align-items:center;border-radius:9px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(11px,1.3vw,14px);font-weight:800}
-.rdm-chip .c-nm{padding:4px 6px;white-space:nowrap}
-.rdm-chip .c-b{padding:4px 7px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rdm-minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;align-items:stretch}
+.rdm-chip{display:flex;align-items:stretch;min-width:0;border-radius:9px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(11px,1.3vw,14px);font-weight:800;line-height:1.15}
+.rdm-chip .c-nm{flex:1 1 auto;min-width:0;padding:5px 2px;white-space:nowrap;text-align:center;display:flex;align-items:center;justify-content:center}
+.rdm-chip .c-b{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:5px 6px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .rdm-chip .c-b.up{background:rgba(34,197,94,.16);color:#86efac}
 .rdm-chip .c-b.dn{background:rgba(239,68,68,.16);color:#fca5a5}
 .rdm-chip.good{background:rgba(34,197,94,.35);border-color:#4ade80}
@@ -577,6 +579,8 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
   #rdmBoard>.rd-board{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
   #rdmBoard .rd-name{font-size:clamp(24px,8vw,44px)}
   .rdm-pick{max-height:24vh}
+  .rdm-minis{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px}
+  .rdm-chip .c-b{padding:4px 4px}
   .rdm-bar .rdm-ttl{font-size:clamp(15px,4.2vw,20px)}
   .rdm-bar .rdm-sync{font-size:10px;padding:4px 7px}
   .rdm-bar .rdm-btn{padding:6px 10px;font-size:12px}
@@ -1508,7 +1512,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="2500f0c3";
+const BUILD="f0491451";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6748,6 +6752,24 @@ function rdRepaint(){
   }));
 }
 /* 全屏紧凑点选条：全班名单按座位序，每生 👍|名字|👎 三个小按钮，选中变色；节约地方 */
+/* 底部姓名等宽网格自适应列数：优先让每行排满、少留空尾，同时保证每格够宽不挤字（3字名不截断）。
+   兜底由 CSS 的 auto-fill 负责；隐藏时 clientWidth=0 直接跳过。 */
+function rdFitPickCols(){
+  const box=document.getElementById("rdmPick");if(!box)return;
+  const n=box.children.length;
+  if(!n){box.style.gridTemplateColumns="";return;}
+  const W=box.clientWidth;if(!W)return;
+  const gap=parseFloat(getComputedStyle(box).columnGap)||6;
+  const minW=window.innerWidth<=520?74:80;
+  const maxCols=Math.max(1,Math.floor((W+gap)/(minW+gap)));
+  let best=Math.min(maxCols,n),bestScore=1e9;
+  for(let c=Math.min(maxCols,n);c>=Math.max(1,maxCols-4);c--){
+    const rows=Math.ceil(n/c),empty=(c-(n%c))%c,score=rows*1000+empty;
+    if(score<bestScore){bestScore=score;best=c;}
+  }
+  box.style.gridTemplateColumns="repeat("+best+",minmax(0,1fr))";
+}
+if(typeof window!=="undefined")window.addEventListener("resize",()=>{try{const m=document.getElementById("rdMask");if(m&&m.classList.contains("show"))rdFitPickCols();}catch(e){}});
 function rdmPickHTML(){
   const names=hwSortNames(roster());
   const st=rdStateCount();
@@ -6796,6 +6818,7 @@ function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();RD_syncBadge();}
 function rdFullOpen(){
   const m=document.getElementById("rdMask");if(!m)return;
   rdFillMask();m.classList.add("show");
+  rdFitPickCols();   /* 显示后才有宽度：按实际宽度把底部姓名排成等宽满行网格，不出滚动条 */
   RD_mqttConnect();  /* 进全屏确保通道已连；retain 会把大屏最新名单推来，不用本机覆盖 */
   RD_syncBadge();
 }
@@ -6804,6 +6827,7 @@ function rdFillMask(){
   const d=document.getElementById("rdmDate");if(d)d.textContent=RD_DATE;
   const b=document.getElementById("rdmBoard");if(b)b.innerHTML=rdBoardHTML();
   const p=document.getElementById("rdmPick");if(p)p.innerHTML=rdmPickHTML();
+  rdFitPickCols();
   const st=rdStateCount(),ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
   RD_syncBadge();
 }
