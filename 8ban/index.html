@@ -1480,7 +1480,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="8660005f";
+const BUILD="51c50ab4";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6471,15 +6471,8 @@ function RD_onSyncMsg(o){
   const all=LS("g8_read",{}), t=Date.now();
   all[o.date]={good:(o.good||[]).map(n=>({n:n,t:t})),weak:(o.weak||[]).map(n=>({n:n,t:t}))};
   LSset("g8_read",all);RD_LAST_SYNC=t;
-  /* 只刷展示相关 DOM，不碰积分页；在早读页/全屏层都刷新 */
-  const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
-  const mboard=document.getElementById("rdmBoard");if(mboard)mboard.innerHTML=rdBoardHTML();
-  const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
-  const mpick=document.getElementById("rdmPick");if(mpick)mpick.innerHTML=rdmPickHTML();
-  const st=rdStateCount(),g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
-  if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
-  const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
-  RD_syncBadge("已同步");
+  /* 只刷展示相关 DOM，不碰积分页；逐格更新不重建点选区(保住手机横向滚动位置，点完不跳回最左) */
+  rdPatchAll();
 }
 /* 同步状态角标：早读页顶栏 + 全屏层顶栏 */
 function RD_syncBadge(txt){
@@ -6529,6 +6522,22 @@ function rdPatch(name){
   if(g)g.textContent=c.good;if(w)w.textContent=c.weak;
   const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${c.good}·偏小${c.weak}`;
   renderTabBadges();
+}
+/* 远端同步专用：逐格更新所有点选格/chip 状态，绝不重建点选区容器（保住手机横向 scrollLeft，
+   否则手机点完收到回环/retain 同步就跳回最左）。仅展示板需整体重建（名单变化，且它在顶部不横滑）。 */
+function rdPatchAll(){
+  document.querySelectorAll('#rdPick .rd-seat[data-n]').forEach(el=>{
+    const s=rdStateOf(el.getAttribute("data-n"));el.classList.remove("good","weak");if(s)el.classList.add(s);
+  });
+  document.querySelectorAll('#rdmPick .rdm-chip[data-n]').forEach(el=>{
+    const s=rdStateOf(el.getAttribute("data-n"));el.classList.remove("good","weak");if(s)el.classList.add(s);
+  });
+  const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
+  const mboard=document.getElementById("rdmBoard");if(mboard)mboard.innerHTML=rdBoardHTML();
+  const c=rdStateCount(),g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
+  if(g)g.textContent=c.good;if(w)w.textContent=c.weak;
+  const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${c.good}·偏小${c.weak}`;
+  RD_syncBadge("已同步");
 }
 /* 局部重绘：座位点选区 + 展示板 + 统计 + 全屏层，不重建整页，消除抖动 */
 function rdRepaint(){
