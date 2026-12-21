@@ -521,13 +521,13 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-stats span{font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
 /* 上墙展示板：经常驻页面顶部，即投屏画面，点学生即更新，无需另点全屏 */
 .rd-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-.rd-col{border-radius:16px;padding:14px;min-height:180px}
+.rd-col{border-radius:16px;padding:14px;min-height:180px;max-height:340px;display:flex;flex-direction:column}
 .rd-col.good{background:linear-gradient(160deg,#e8f5e9,#c8e6c9);border:2px solid #43a047}
 .rd-col.weak{background:linear-gradient(160deg,#fff3e0,#ffe0b2);border:2px solid #fb8c00}
 .rd-col h4{font-size:clamp(17px,3vw,22px);font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .rd-col.good h4{color:#1b5e20}.rd-col.weak h4{color:#e65100}
-.rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-.rd-name{font-size:clamp(18px,3.2vw,26px);font-weight:900;padding:7px 12px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25}
+.rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.rd-name{font-size:clamp(18px,3.2vw,26px);font-weight:900;padding:7px 12px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25;white-space:nowrap;max-width:100%}
 .rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
 .rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
 @media(max-width:520px){.rd-board{grid-template-columns:1fr}.rd-name{font-size:26px}}
@@ -544,7 +544,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 #rdmBoard{flex:1;min-height:0;display:flex;margin-top:0}
 #rdmBoard>.rd-board{flex:1;width:100%;height:100%;margin-top:0;gap:14px;overflow:hidden}
 #rdmBoard .rd-col{min-height:0;overflow:hidden;padding:18px;display:flex;flex-direction:column;border-radius:20px}
-#rdmBoard .rd-names{overflow:hidden;align-content:flex-start}
+#rdmBoard .rd-names{overflow-y:auto;align-content:flex-start;overscroll-behavior:contain}
 #rdmBoard .rd-col h4{font-size:clamp(18px,2.8vw,32px)}
 #rdmBoard .rd-name{font-size:clamp(20px,3.2vw,42px);padding:8px 15px}
 .rdm-pick{flex:none;max-height:30vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
@@ -1311,15 +1311,13 @@ tr.rowc:active{background:#eef2ff}
   <div class="rdm-bar">
     <div class="rdm-ttl">📣 早读之星 · <span id="rdmDate"></span></div>
     <div class="rdm-sync" id="rdmSync">📴 未连接</div>
+    <button class="rdm-btn red" onclick="rdClear()">🧹 清空本日</button>
     <button class="rdm-btn" onclick="rdFullClose()">✕ 退出</button>
   </div>
   <div id="rdmBoard"></div>
   <div class="rdm-pick">
     <div class="rdm-pick-hd">👆 点名上墙 <span id="rdmPickStat" style="font-weight:600;opacity:.7"></span></div>
     <div class="rdm-minis" id="rdmPick"></div>
-  </div>
-  <div class="rdm-bar" style="margin:10px 0 0;justify-content:flex-end">
-    <button class="rdm-btn red" onclick="rdClear()">🧹 清空本日</button>
   </div>
 </div>
 
@@ -1478,7 +1476,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="f6af2ce0";
+const BUILD="4684b89a";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1714,7 +1712,12 @@ function prevExam(){const exs=EXAMS(),i=exs.indexOf(CUR_EXAM);return i>0?exs[i-1
 
 /* ---------- 本地存储（作业/积分/点名/培优备注记录/谈心） ---------- */
 function LS(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
-function LSset(k,v){localStorage.setItem(k,JSON.stringify(v));}
+function LSset(k,v){
+  localStorage.setItem(k,JSON.stringify(v));
+  /* 积分流水写入即自动同步到云端/手机（早读±2、作业表扬批评、手动加减分全覆盖）；
+     接收远端消息时由 PT_APPLYING 抑制回环。延迟发布合并连续写入。 */
+  if(k==="g8_pt"&&!PT_APPLYING&&typeof PARENT!=="undefined"&&!PARENT&&typeof PT_publish==="function")PT_publish();
+}
 function todayStr(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
 function download(name,text){const b=new Blob([text],{type:"application/json"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
 function esc(s){return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -5190,6 +5193,7 @@ function hwQuickCritic(id,name){
 }
 /* 删除本条作业下的单条情况记录 */
 function hwDelSit(ptId,hwId){
+  PT_markDel(ptId);
   LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==ptId));
   hwRepaint(hwId);
 }
@@ -5515,7 +5519,7 @@ function praiseAdd(){
   LSset("g8_pt",PT);refresh();
 }
 function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){alert("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now(),name,delta,reason});LSset("g8_pt",PT);refresh();}
-function ptDel(id){LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==id));refresh();}
+function ptDel(id){PT_markDel(id);LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==id));refresh();}
 
 /* ---------- 谈心谈话记录 ---------- */
 const CHAT_TYPES=["学习习惯","心理疏导","家校沟通","违纪教育","目标激励","其他"];
@@ -6421,8 +6425,14 @@ let RD_LAST_SYNC=0;                                            /* 最近一次�
 /* 早读专用固定 topic（不依赖口令）：手机/电脑打开工作台即自动连同一公共通道，点完秒同步。
    ⚠️ 班级隔离：topic 名含 g16，8班由 apply_class_tokens 自动换成 g8，两班互不串。 */
 const RD_MQTT_TOPIC="g8_workbench_read_v1";
+const PT_MQTT_TOPIC="g8_workbench_pt_v1";   /* 积分流水专用 topic（同上，8班自动换 g8_） */
 let RD_conns=[], RD_pubOnReady=false;
-function RD_subPacket(){var a=SYNC_u(RD_MQTT_TOPIC);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);var body=[0,1].concat(pl);return new Uint8Array([130].concat(SYNC_v(body.length),body));}
+/* 订阅两个 topic：早读名单 + 积分流水（共用一组双线路连接） */
+function RD_subPacket(){
+  var topics=[RD_MQTT_TOPIC,PT_MQTT_TOPIC],body=[0,topics.length];
+  topics.forEach(function(t){var a=SYNC_u(t);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);body=body.concat(pl);});
+  return new Uint8Array([130].concat(SYNC_v(body.length),body));
+}
 function RD_anyReady(){for(var i=0;i<RD_conns.length;i++){if(RD_conns[i].ready)return true;}return false;}
 function RD_openConn(cn){
   try{
@@ -6431,7 +6441,10 @@ function RD_openConn(cn){
     ws.onmessage=function(ev){
       var buf=new Uint8Array(ev.data),t=buf[0]>>4;
       if(t===2){ws.send(RD_subPacket());cn.ready=true;RD_syncBadge();if(RD_pubOnReady){RD_pubOnReady=false;RD_publish();}}
-      else if(t===3){try{var p=SYNC_parsePublish(buf);if(p.topic===RD_MQTT_TOPIC){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(o);}}catch(e){}}
+      else if(t===3){try{var p=SYNC_parsePublish(buf);
+        if(p.topic===RD_MQTT_TOPIC){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(o);}
+        else if(p.topic===PT_MQTT_TOPIC){var q={};try{q=JSON.parse(p.payload)||{};}catch(e){}PT_onSyncMsg(q);}
+      }catch(e){}}
     };
     ws.onclose=function(){cn.ready=false;RD_syncBadge();if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);};
     ws.onerror=function(){try{ws.close();}catch(e){}};
@@ -6486,12 +6499,32 @@ function rdMark(name,kind){
   if(next)day[next].push({n:name,t:Date.now()});
   all[RD_DATE]=day;LSset("g8_read",all);
   const key="rd:"+RD_DATE+":"+name;
-  const PT=LS("g8_pt",[]).filter(e=>e.hwId!==key);   /* 撤销该生当天旧早读流水 */
+  const oldPT=LS("g8_pt",[]);
+  oldPT.filter(e=>e.hwId===key).forEach(e=>PT_markDel(e.id));  /* 旧早读流水登记删除墓碑，供对端同步撤销 */
+  const PT=oldPT.filter(e=>e.hwId!==key);   /* 撤销该生当天旧早读流水 */
   if(next==="good")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:2,reason:"早读声音响亮",source:"praise",hwId:key});
   else if(next==="weak")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:-2,reason:"早读声音偏小",source:"critic",hwId:key});
   LSset("g8_pt",PT);
-  rdRepaint();
+  rdPatch(name);  /* 局部更新单格，不重建座位表 DOM（保住手机横向滚动位置、消除乱动） */
   RD_publish();   /* 全量名单推到大屏/手机，秒同步 */
+  /* 积分流水由 LSset 拦截 g8_pt 自动 PT_publish，无需在此重复 */
+}
+/* 单格局部更新：只切被点学生的格/chip class + 展示板 + 统计，不重建整块座位表（手机点击不乱动）。
+   全量重建仍保留 rdRepaint，供切日期/清空/远端同步等"整片变"场景使用。 */
+function rdPatch(name){
+  const st=rdStateOf(name);
+  document.querySelectorAll('#rdPick .rd-seat[data-n]').forEach(el=>{
+    if(el.getAttribute("data-n")===name){el.classList.remove("good","weak");if(st)el.classList.add(st);}
+  });
+  document.querySelectorAll('#rdmPick .rdm-chip[data-n]').forEach(el=>{
+    if(el.getAttribute("data-n")===name){el.classList.remove("good","weak");if(st)el.classList.add(st);}
+  });
+  const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
+  const mboard=document.getElementById("rdmBoard");if(mboard)mboard.innerHTML=rdBoardHTML();
+  const c=rdStateCount(),g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
+  if(g)g.textContent=c.good;if(w)w.textContent=c.weak;
+  const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${c.good}·偏小${c.weak}`;
+  renderTabBadges();
 }
 /* 局部重绘：座位点选区 + 展示板 + 统计 + 全屏层，不重建整页，消除抖动 */
 function rdRepaint(){
@@ -6511,7 +6544,7 @@ function rdmPickHTML(){
   const st=rdStateCount();
   const chip=(n)=>{
     const s=rdStateOf(n);
-    return `<span class="rdm-chip ${s}"><span class="c-b up" onclick="rdMark('${n}','good')" title="响亮+2">👍</span><span class="c-nm">${n}</span><span class="c-b dn" onclick="rdMark('${n}','weak')" title="偏小−2">👎</span></span>`;
+    return `<span class="rdm-chip ${s}" data-n="${n}"><span class="c-b up" onclick="rdMark('${n}','good')" title="响亮+2">👍</span><span class="c-nm">${n}</span><span class="c-b dn" onclick="rdMark('${n}','weak')" title="偏小−2">👎</span></span>`;
   };
   return names.map(chip).join("");
 }
@@ -6524,7 +6557,7 @@ function rdPickHTML(){
     const state=rdStateOf(n), match=!q||hwNameMatch(n,q);
     const up=`<span class="rd-mini up" onclick="rdMark('${n}','good')" title="读书声音响亮·表扬+2">👍</span>`;
     const dn=`<span class="rd-mini dn" onclick="rdMark('${n}','weak')" title="读书声音偏小·提醒−2">👎</span>`;
-    return `<div class="rd-seat ${state}" style="${match?'':'opacity:.28'}"><span class="rd-nm">${n}</span><span class="rd-btns">${up}${dn}</span></div>`;
+    return `<div class="rd-seat ${state}" data-n="${n}" style="${match?'':'opacity:.28'}"><span class="rd-nm">${n}</span><span class="rd-btns">${up}${dn}</span></div>`;
   };
   const rowBlock=(r)=>{
     const cells=r.slice(1).map((n,i)=>`<div style="${i===3||i===6?'border-left:3px solid #334155;padding-left:2px':''}">${cell(n)}</div>`);
@@ -6571,6 +6604,7 @@ function rdClear(){
   if(!confirm(`清空 ${RD_DATE} 的早读记录？${n} 人的表扬/提醒会全部撤下，对应积分一并撤销。`))return;
   const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
   const pre="rd:"+RD_DATE+":";
+  LS("g8_pt",[]).filter(e=>e.hwId&&e.hwId.indexOf(pre)===0).forEach(e=>PT_markDel(e.id));
   LSset("g8_pt",LS("g8_pt",[]).filter(e=>!(e.hwId&&e.hwId.indexOf(pre)===0)));
   rdRepaint();RD_publish();   /* 清空也同步到大屏 */
 }
@@ -6606,6 +6640,55 @@ function rdSyncNow(){
   }else{
     toast(RD_publish()?"✅ 已同步到大屏/手机":"⚠ 同步失败");
   }
+}
+
+/* ---------- 学生积分云端同步（早读/作业/手动加减分全流水多端同步） ----------
+   复用早读的 MQTT 双线路连接与 PT_MQTT_TOPIC；全量流水 + 删除墓碑按 id 合并，rev 取最大，
+   sender 防回环、PT_APPLYING 抑制 LSset 拦截。家长版不连（见 boot 的 PARENT 守卫）。 */
+let PT_APPLYING=false;                       /* 接收远端时抑制 LSset→PT_publish 回环 */
+let PT_REV=0;                                /* 最近一次流水版本号(ms) */
+function PT_dels(){return LS("g8_pt_dels",[]);}
+function PT_markDel(id){const d=PT_dels();if(d.indexOf(id)<0)d.push(id);LSset("g8_pt_dels",d.slice(-300));}
+function PT_fullRev(){const PT=LS("g8_pt",[]);let r=PT_REV;PT.forEach(e=>{if(e.t&&e.t>r)r=e.t;});return r;}
+/* 发布全量流水：items=当前流水(每条含 t 时间戳)，dels=删除墓碑，rev=最大版本。LSset 拦截触发，节流合并。 */
+let PT_pubTimer=null;
+function PT_publish(){
+  if(PT_APPLYING)return false;
+  clearTimeout(PT_pubTimer);
+  PT_pubTimer=setTimeout(()=>{
+    if(!RD_anyReady()){RD_mqttConnect();return;}
+    const PT=LS("g8_pt",[]);
+    const rev=Date.now();PT_REV=rev;
+    const payload={app:"pt",v:1,sender:RD_SENDER,rev:rev,items:PT,dels:PT_dels()};
+    const pkt=SYNC_P(payload,true,PT_MQTT_TOPIC);let n=0;
+    RD_conns.forEach(cn=>{if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);n++;}catch(e){}}});
+  },120);   /* 120ms 节流：一次操作内的多次写入合并成一条 */
+  return true;
+}
+/* 接收积分流水：按 id 合并(本地保留 + 远端新增) + 应用删除墓碑；仅 rev 更新时应用，防旧消息覆盖。 */
+function PT_onSyncMsg(o){
+  if(!o||o.app!=="pt"||o.sender===RD_SENDER)return;      /* 忽略自己发的 */
+  if(!(o.rev>PT_REV)||!Array.isArray(o.items))return;    /* 旧版本忽略 */
+  const remoteDels=Array.isArray(o.dels)?o.dels:[];
+  const local=LS("g8_pt",[]);
+  const delSet={};remoteDels.forEach(id=>delSet[id]=1);
+  /* 本地流水：删掉远端墓碑命中的；远端流水：仅补本地没有的 id；两条都按 t 排序稳定 */
+  const keep=local.filter(e=>!delSet[e.id]);
+  const have={};keep.forEach(e=>have[e.id]=1);
+  const add=(o.items||[]).filter(e=>!have[e.id]&&!delSet[e.id]);
+  const merged=keep.concat(add);
+  PT_APPLYING=true;
+  try{LSset("g8_pt",merged);LSset("g8_pt_dels",remoteDels.slice(-300));PT_REV=o.rev;}
+  finally{PT_APPLYING=false;}
+  RD_LAST_SYNC=Date.now();
+  /* 刷新积分页/早读徽章（若当前开着）；不重建整页其它部分 */
+  if(CUR==="pt")refresh();
+  RD_syncBadge("已同步");
+}
+/* 删除积分流水时登记墓碑：包裹 ptDel / hwDelSit 的删除，供对端同步删除。 */
+function PT_del(itemId){
+  PT_markDel(itemId);
+  LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==itemId));
 }
 
 /* ---------- 课程表（单元格可编辑 + 学科聚焦高亮，本地保存） ---------- */
