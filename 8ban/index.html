@@ -504,10 +504,10 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
    点选区照搬座位表 3-3-3 走道 + 讲台前2人；每格上下结构：名字独占整行(完整不裁切)+👍👎一行两按钮，选中整格变色。 */
 .rd-seat-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 6px}
 .rd-seat-grid{display:grid;grid-template-columns:34px repeat(9,minmax(0,1fr));gap:5px;min-width:560px}
-.rd-seat{border:2px solid #dbe2ea;border-radius:9px;background:#fff;min-height:60px;display:flex;flex-direction:column;overflow:hidden;transition:background .15s,border-color .15s}
+.rd-seat{border:2px solid #dbe2ea;border-radius:9px;background:#fff;min-height:74px;display:flex;flex-direction:column;overflow:hidden;transition:background .15s,border-color .15s}
 .rd-seat .rd-nm{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 1px 0;color:var(--ink);line-height:1.15}
-.rd-seat .rd-btns{display:flex;flex:none;height:20px}
-.rd-seat .rd-mini{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rd-seat .rd-btns{display:flex;flex:none;height:32px}
+.rd-seat .rd-mini{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .rd-seat .rd-mini.up{background:#f1f8f2;border-top:1px solid #e2e8f0;border-right:.5px solid #e2e8f0}
 .rd-seat .rd-mini.dn{background:#fef2f2;border-top:1px solid #e2e8f0;border-left:.5px solid #e2e8f0}
 .rd-seat .rd-mini:active{transform:scale(.9)}
@@ -522,6 +522,10 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-rowlab{display:flex;align-items:center;justify-content:center;background:#4f4f4f;color:#fff;font-weight:700;font-size:10.5px;border-radius:6px;min-height:60px}
 .rd-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .rd-stats span{font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
+/* 清空本日按钮：危险操作，浅红底红字红边，尺寸收敛避免误触；手机窄屏自动折到第二行 */
+.rd-clear-btn{flex:0;min-width:100px;background:#fff5f5;color:#d32f2f;border:1.5px solid #ffcdd2;font-weight:800}
+.rd-clear-btn:active{background:#ffe0e0;transform:scale(.96)}
+@media(max-width:420px){.rd-actions{flex-wrap:wrap}.rd-actions .rd-clear-btn{flex:1 1 100%}}
 /* 上墙展示板：经常驻页面顶部，即投屏画面，点学生即更新，无需另点全屏 */
 .rd-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
 .rd-col{border-radius:16px;padding:14px;min-height:180px;max-height:340px;display:flex;flex-direction:column}
@@ -1199,6 +1203,18 @@ tr.rowc:active{background:#eef2ff}
 .modal-bar .m-btn{color:#e6e6e6;background:#1c2029;border:1px solid #2a2f3a;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .modal-bar .m-btn:active{transform:scale(.96)}
 @media(hover:hover){.modal-bar .m-btn:hover{background:#2a2f3a;border-color:#3a4150;transform:translateY(-1px)}}
+/* 通用确认弹层（手机 WebView 里原生 confirm 常被拦截/样式差，早读清空等改用此弹层） */
+#cfmMask{z-index:400;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.66)}
+#cfmMask.show{display:flex;animation:paFade .15s ease both}
+.cfm-box{width:100%;max-width:360px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:paUp .2s var(--ease) both}
+.cfm-ic{font-size:30px;text-align:center;margin-bottom:8px}
+.cfm-tt{font-size:17px;font-weight:900;color:#1a2233;text-align:center;margin-bottom:8px}
+.cfm-msg{font-size:13.5px;color:#64748b;line-height:1.6;text-align:center;margin-bottom:18px}
+.cfm-btns{display:flex;gap:10px}
+.cfm-btn{flex:1;min-height:44px;border-radius:12px;border:1.5px solid #e2e8f0;background:#fff;color:#475569;font-size:15px;font-weight:800;cursor:pointer}
+.cfm-btn:active{transform:scale(.97)}
+.cfm-btn.pri{background:linear-gradient(135deg,#ef5350,#c62828);color:#fff;border-color:transparent}
+.cfm-btn.pri.blue{background:linear-gradient(135deg,var(--c1),var(--c2))}
 /* 性别批量补录弹层 */
 .gender-edit{flex:1;min-height:0;overflow:auto;background:#f8fafc;padding:14px 16px 40px}
 .gender-edit .note{display:block;margin-bottom:12px}
@@ -1464,6 +1480,18 @@ tr.rowc:active{background:#eef2ff}
   </header>
   <main id="main"></main>
   <div id="toast"></div>
+  <!-- 通用确认弹层：替代原生 confirm（手机 WebView 常被拦截）。cfmAsk(msg,onOk,opt) 打开，点确定回调。 -->
+  <div id="cfmMask" class="modal">
+    <div class="cfm-box">
+      <div class="cfm-ic" id="cfmIc">⚠️</div>
+      <div class="cfm-tt" id="cfmTt">请确认</div>
+      <div class="cfm-msg" id="cfmMsg"></div>
+      <div class="cfm-btns">
+        <button class="cfm-btn" id="cfmCancel">取消</button>
+        <button class="cfm-btn pri" id="cfmOk">确定</button>
+      </div>
+    </div>
+  </div>
   <footer id="foot"></footer>
   <nav id="tabbar"></nav>
   <button id="toTop" aria-label="回到顶部">↑</button>
@@ -1480,7 +1508,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="51c50ab4";
+const BUILD="36a3d794";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -2149,6 +2177,7 @@ function boot(){
     const rm=document.getElementById("randMask"); if(rm&&rm.classList.contains("show")&&typeof randClose==="function")randClose();
     const rd=document.getElementById("rdMask"); if(rd&&rd.classList.contains("show")&&typeof rdFullClose==="function")rdFullClose();
     const nm=document.getElementById("newsModal"); if(nm&&nm.classList.contains("show")&&typeof closeNewsModal==="function")closeNewsModal();
+    const cf=document.getElementById("cfmMask"); if(cf&&cf.classList.contains("show")&&typeof cfmClose==="function")cfmClose();
   }
   window.addEventListener("keydown",e=>{
     if((e.metaKey||e.ctrlKey)&&(e.key==="k"||e.key==="K")){e.preventDefault();openPalette();return;}
@@ -2918,7 +2947,7 @@ function refresh(){
     try{ss=ae.selectionStart;se=ae.selectionEnd;}catch(e){}
   }
   /* 关键：记录横向滚动容器的 scrollLeft，重渲染后还原，避免手动调座时点击后画面"乱跳转" */
-  const _scSel=".seat-scroll,.tt-wrap,.tbl-wrap,.hs-wrap,.hs-chips,.subj-chips,#examBar,#subnav";
+  const _scSel=".seat-scroll,.rd-seat-scroll,.tt-wrap,.tbl-wrap,.hs-wrap,.hs-chips,.subj-chips,#examBar,#subnav";
   const _scBefore=[...M.querySelectorAll(_scSel)].map(el=>el.scrollLeft);
   if(ANIM_TIMER){clearTimeout(ANIM_TIMER);ANIM_TIMER=null;}
   M.classList.remove("anim");                                /* 关键：禁止重绘重播动画 */
@@ -5210,6 +5239,31 @@ function hwFlash(name,txt){
 function hwPraise(id,name){ptPush(name,2,"praise","作业表扬",id);hwRepaint(id);hwFlash(name,"👍 +2");}
 function hwCritic(id,name){ptPush(name,-2,"critic","作业批评",id);hwRepaint(id);hwFlash(name,"👎 −2");}
 function toast(msg){/* 按用户要求：全部提示语已关闭，toast 置为空操作（调用处保留，避免误删破坏逻辑） */}
+/* 通用确认弹层：替代在手机 WebView 里易被拦截的原生 confirm。
+   cfmAsk({title,msg,ok,cancel,icon,blue},onOk) —— 点确定执行 onOk，点取消/遮罩关闭。 */
+let _cfmOnOk=null;
+function cfmAsk(opt,onOk){
+  const m=document.getElementById('cfmMask');if(!m)return;
+  document.getElementById('cfmIc').textContent=opt.icon||'⚠️';
+  document.getElementById('cfmTt').textContent=opt.title||'请确认';
+  document.getElementById('cfmMsg').textContent=opt.msg||'';
+  const ok=document.getElementById('cfmOk');
+  ok.textContent=opt.ok||'确定';
+  ok.className='cfm-btn pri'+(opt.blue?' blue':'');
+  const cancel=document.getElementById('cfmCancel');
+  if(cancel)cancel.textContent=opt.cancel||'取消';
+  _cfmOnOk=typeof onOk==='function'?onOk:null;
+  m.classList.add('show');
+}
+function cfmClose(){const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');_cfmOnOk=null;}
+function cfmConfirm(){const fn=_cfmOnOk;cfmClose();if(fn)fn();}
+/* 静态节点，直接绑定一次（不随 main 重建） */
+document.addEventListener('DOMContentLoaded',()=>{
+  const ok=document.getElementById('cfmOk'),cancel=document.getElementById('cfmCancel'),mask=document.getElementById('cfmMask');
+  if(ok)ok.addEventListener('click',cfmConfirm);
+  if(cancel)cancel.addEventListener('click',cfmClose);
+  if(mask)mask.addEventListener('click',e=>{if(e.target===mask)cfmClose();});
+});
 
 /* 发布到云端专属可见反馈：与全局 toast 无关（全局 toast 已按需求关闭）。
    用于「发布座位/课表/作息」的警示确认后的结果回显，确保点完有明确反应。 */
@@ -6489,6 +6543,10 @@ function rdStateOf(name,d){const day=rdDay(d);if(day.good.some(x=>x.n===name))re
 function rdStateCount(){const day=rdDay();return {good:day.good.length,weak:day.weak.length};}
 /* 点选：再点同一类=取消；good↔weak 直接切换。积分增量同步，局部重绘不整页刷新。 */
 function rdMark(name,kind){
+  /* 防真机点击跳回最左：点选前快照早读横滑容器 scrollLeft，rdPatch 后双 rAF 恢复。
+     iOS/微信点击时浏览器会把被点元素 scrollIntoView，连带把横向容器 scrollLeft 重置到最左。 */
+  const _rds=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+  const _rdSl=_rds.map(el=>el.scrollLeft);
   const all=LS("g8_read",{}), day=all[RD_DATE]||{good:[],weak:[]};
   day.good=day.good||[];day.weak=day.weak||[];
   const cur=rdStateOf(name), next=(cur===kind)?"":kind;
@@ -6505,6 +6563,11 @@ function rdMark(name,kind){
   rdPatch(name);  /* 局部更新单格，不重建座位表 DOM（保住手机横向滚动位置、消除乱动） */
   RD_publish();   /* 全量名单推到大屏/手机，秒同步 */
   /* 积分流水由 LSset 拦截 g8_pt 自动 PT_publish，无需在此重复 */
+  /* 点击后浏览器 scrollIntoView 会把横滑容器拉回最左，双 rAF 恢复快照位置（真机跳回最左根治） */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const now=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+    now.forEach((el,i)=>{if(_rdSl[i]!=null){try{el.scrollLeft=_rdSl[i];}catch(e){}}});
+  }));
 }
 /* 单格局部更新：只切被点学生的格/chip class + 展示板 + 统计，不重建整块座位表（手机点击不乱动）。
    全量重建仍保留 rdRepaint，供切日期/清空/远端同步等"整片变"场景使用。 */
@@ -6526,6 +6589,8 @@ function rdPatch(name){
 /* 远端同步专用：逐格更新所有点选格/chip 状态，绝不重建点选区容器（保住手机横向 scrollLeft，
    否则手机点完收到回环/retain 同步就跳回最左）。仅展示板需整体重建（名单变化，且它在顶部不横滑）。 */
 function rdPatchAll(){
+  const _rds=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+  const _rdSl=_rds.map(el=>el.scrollLeft);
   document.querySelectorAll('#rdPick .rd-seat[data-n]').forEach(el=>{
     const s=rdStateOf(el.getAttribute("data-n"));el.classList.remove("good","weak");if(s)el.classList.add(s);
   });
@@ -6538,9 +6603,15 @@ function rdPatchAll(){
   if(g)g.textContent=c.good;if(w)w.textContent=c.weak;
   const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${c.good}·偏小${c.weak}`;
   RD_syncBadge("已同步");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const now=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+    now.forEach((el,i)=>{if(_rdSl[i]!=null){try{el.scrollLeft=_rdSl[i];}catch(e){}}});
+  }));
 }
 /* 局部重绘：座位点选区 + 展示板 + 统计 + 全屏层，不重建整页，消除抖动 */
 function rdRepaint(){
+  const _rds=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+  const _rdSl=_rds.map(el=>el.scrollLeft);
   const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
   const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
   const mpick=document.getElementById("rdmPick");if(mpick)mpick.innerHTML=rdmPickHTML();
@@ -6550,6 +6621,10 @@ function rdRepaint(){
   if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
   const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
   renderTabBadges();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const now=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
+    now.forEach((el,i)=>{if(_rdSl[i]!=null){try{el.scrollLeft=_rdSl[i];}catch(e){}}});
+  }));
 }
 /* 全屏紧凑点选条：全班名单按座位序，每生 👍|名字|👎 三个小按钮，选中变色；节约地方 */
 function rdmPickHTML(){
@@ -6613,13 +6688,14 @@ function rdFillMask(){
 }
 function rdClear(){
   const day=rdDay(),n=day.good.length+day.weak.length;
-  if(!n){toast("暂无早读记录");return;}
-  if(!confirm(`清空 ${RD_DATE} 的早读记录？${n} 人的表扬/提醒会全部撤下，对应积分一并撤销。`))return;
-  const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
-  const pre="rd:"+RD_DATE+":";
-  LS("g8_pt",[]).filter(e=>e.hwId&&e.hwId.indexOf(pre)===0).forEach(e=>PT_markDel(e.id));
-  LSset("g8_pt",LS("g8_pt",[]).filter(e=>!(e.hwId&&e.hwId.indexOf(pre)===0)));
-  rdRepaint();RD_publish();   /* 清空也同步到大屏 */
+  if(!n){cfmAsk({title:'暂无记录',msg:`${RD_DATE} 还没有早读记录，无需清空。`,icon:'ℹ️',ok:'知道了',blue:true},null);return;}
+  cfmAsk({title:'清空本日早读',msg:`将撤下 ${RD_DATE} 全部 ${n} 人的表扬/提醒，对应积分一并撤销。此操作会同步到大屏。`,icon:'🧹',ok:'确认清空'},()=>{
+    const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
+    const pre="rd:"+RD_DATE+":";
+    LS("g8_pt",[]).filter(e=>e.hwId&&e.hwId.indexOf(pre)===0).forEach(e=>PT_markDel(e.id));
+    LSset("g8_pt",LS("g8_pt",[]).filter(e=>!(e.hwId&&e.hwId.indexOf(pre)===0)));
+    rdRepaint();RD_publish();   /* 清空也同步到大屏 */
+  });
 }
 function vReading(){
   const st=rdStateCount();
@@ -6627,9 +6703,10 @@ function vReading(){
   let h=`<div class="card"><h3>🖥 上墙展示板 <span id="rdSyncBadge" class="rd-sync-badge">📴 未连接·仅本机</span></h3>
     <div id="rdBoard">${rdBoardHTML()}</div>
     <div class="rd-stats"><span style="background:#e8f5e9;color:#2e7d32;border:1.5px solid #a5d6a7">🌟 响亮 <b id="rdGoodN">${st.good}</b> 人</span><span style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80">📢 偏小 <b id="rdWeakN">${st.weak}</b> 人</span></div>
-    <div class="toolbar" style="margin-top:10px">
-      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800" onclick="rdFullOpen()">🖥 全屏展示（投屏）</button>
-      <button class="bigbtn" style="background:#fff;color:var(--c1);border-color:var(--c1);flex:0;min-width:110px" onclick="rdSyncNow()">🔄 立即同步</button>
+    <div class="toolbar rd-actions" style="margin-top:10px">
+      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800;flex:1;min-width:140px" onclick="rdFullOpen()">🖥 全屏展示（投屏）</button>
+      <button class="bigbtn" style="background:#fff;color:var(--c1);border-color:var(--c1);flex:0;min-width:104px" onclick="rdSyncNow()">🔄 立即同步</button>
+      <button class="bigbtn rd-clear-btn" onclick="rdClear()">🧹 清空本日</button>
     </div>
     <div class="note" style="display:block;margin-top:8px">📱 手机与大屏<b>无需任何设置，打开本页面即自动同步</b>：手机点学生、大屏展板秒更新，大屏全屏里也能点（两端需联网，同一个班）。点下方座位格 👍/👎 上墙，再点同一按钮撤下、点另一按钮改判。</div>
   </div>`;
@@ -6637,7 +6714,6 @@ function vReading(){
     <div class="toolbar">
       <input class="sel" id="rdDate" type="date" value="${RD_DATE}" onchange="rdSetDate(this.value)" style="max-width:150px">
       <input id="rdSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr" value="${RD_SEARCH.replace(/"/g,'&quot;')}" style="flex:1;min-width:150px" oninput="rdOnSearch(this.value)">
-      <button class="bigbtn" style="background:#fff;color:#ef5350;border-color:#fecaca;flex:0;min-width:92px" onclick="rdClear()">🧹 清空本日</button>
     </div>
     <div class="note" style="display:block;margin-top:8px">座位表布局（左中右三组、走道、讲台前2人）。每格 <b>👍</b>＝读书声响亮、表扬 <b>+2</b>；<b>👎</b>＝声音偏小、提醒 <b>−2</b>，自动计入班级积分。搜索让未命中座位淡化。</div>
     <div id="rdPick">${rdPickHTML()}</div>
