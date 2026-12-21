@@ -1508,7 +1508,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="e5e508ac";
+const BUILD="2500f0c3";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -6505,7 +6505,15 @@ let RD_LAST_SYNC=0;                                            /* 最近一次�
    ⚠️ 班级隔离：topic 名含 g16，8班由 apply_class_tokens 自动换成 g8，两班互不串。 */
 const RD_MQTT_TOPIC="g8_workbench_read_v1";
 const PT_MQTT_TOPIC="g8_workbench_pt_v1";   /* 积分流水专用 topic（同上，8班自动换 g8_） */
-let RD_conns=[], RD_pubOnReady=false;
+let RD_conns=[], RD_pubOnReady=false, RD_pubTimer=null, RD_rePubTimer=null;
+/* Lamport 逻辑时钟（持久化于 g8_read_clk）：本机每次点选取 max(now, 上次+1)，收到远端取 max。
+   根因备忘：早读走双 broker 并行 retain，某条线路半死/晚重连时重放的旧 retain 是「整日旧快照」，
+   没有逻辑时钟会无条件覆盖本机更新的名单 → 一体机点完过一会（连接重连重放 retain）整日被清空。
+   有了时钟+逐生操作合并（见 RD_dayOps/RD_mergeDay），旧快照/旧记录永远赢不了新记录。 */
+let RD_CLK=0;
+function RD_clk(){if(!RD_CLK){RD_CLK=Number(LS("g8_read_clk",0))||0;}return RD_CLK;}
+function RD_clkTick(){const t=Math.max(Date.now(),RD_clk()+1);RD_CLK=t;try{LSset("g8_read_clk",t);}catch(e){}return t;}
+function RD_clkSee(t){t=Number(t)||0;if(t>RD_clk()){RD_CLK=t;try{LSset("g8_read_clk",t);}catch(e){}}}
 /* 订阅两个 topic：早读名单 + 积分流水（共用一组双线路连接） */
 function RD_subPacket(){
   var topics=[RD_MQTT_TOPIC,PT_MQTT_TOPIC],body=[0,topics.length];
@@ -6514,18 +6522,39 @@ function RD_subPacket(){
 }
 function RD_anyReady(){for(var i=0;i<RD_conns.length;i++){if(RD_conns[i].ready)return true;}return false;}
 function RD_openConn(cn){
+  if(cn.ping){clearInterval(cn.ping);cn.ping=null;}
   try{
-    var ws=new WebSocket(cn.cfg.url,["mqtt"]);cn.ws=ws;ws.binaryType="arraybuffer";
-    ws.onopen=function(){ws.send(SYNC_C());};  /* CONNECT（clientId 随机，避免多端互踢） */
+    var ws=new WebSocket(cn.cfg.url,["mqtt"]);cn.ws=ws;ws.binaryType="arraybuffer";cn.ready=false;cn.waitingPong=0;
+    ws.onopen=function(){
+      ws.send(SYNC_C());  /* CONNECT（clientId 随机，避免多端互踢） */
+      /* 心跳：MQTT keepalive=60s，但本端此前从不发 PINGREQ → 空闲约 90s 被 broker 判超时踢下线，
+         3s 后又重连并重放该 broker 可能过期的 retain。每 18s 发 PINGREQ；9s 没 PINGRESP 判半死线路立即重连。 */
+      if(cn.ping)clearInterval(cn.ping);
+      cn.ping=setInterval(function(){
+        try{
+          if(!cn.ws||cn.ws.readyState!==1)return;
+          if(cn.waitingPong&&Date.now()-cn.waitingPong>9000){
+            var dead=cn.ws;cn.ws=null;cn.ready=false;
+            try{dead.close();}catch(e){}
+            RD_syncBadge();RD_openConn(cn);return;
+          }
+          cn.waitingPong=Date.now();cn.ws.send(new Uint8Array([0xC0,0]));
+        }catch(e){}
+      },18000);
+    };
     ws.onmessage=function(ev){
       var buf=new Uint8Array(ev.data),t=buf[0]>>4;
-      if(t===2){ws.send(RD_subPacket());cn.ready=true;RD_syncBadge();if(RD_pubOnReady){RD_pubOnReady=false;RD_publish();}}
+      if(t===2){cn.waitingPong=0;ws.send(RD_subPacket());cn.ready=true;RD_syncBadge();
+        /* 待发队列延后 600ms：先让刚订阅到的 retain 合并进本机，避免拿缺数据的本机快照覆盖别端/别的 broker */
+        if(RD_pubOnReady&&!RD_pubTimer){RD_pubTimer=setTimeout(function(){RD_pubTimer=null;if(RD_pubOnReady){RD_pubOnReady=false;RD_publish();}},600);}
+      }
+      else if(t===13){cn.waitingPong=0;}   /* PINGRESP：线路活着 */
       else if(t===3){try{var p=SYNC_parsePublish(buf);
         if(p.topic===RD_MQTT_TOPIC){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(o);}
         else if(p.topic===PT_MQTT_TOPIC){var q={};try{q=JSON.parse(p.payload)||{};}catch(e){}PT_onSyncMsg(q);}
       }catch(e){}}
     };
-    ws.onclose=function(){cn.ready=false;RD_syncBadge();if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);};
+    ws.onclose=function(){if(cn.ws!==ws)return;cn.ready=false;if(cn.ping){clearInterval(cn.ping);cn.ping=null;}RD_syncBadge();if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);};
     ws.onerror=function(){try{ws.close();}catch(e){}};
   }catch(e){if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);}
 }
@@ -6542,24 +6571,81 @@ function RD_rewake(){
   });
   RD_syncBadge();
 }
-/* 发布全量当天名单（retain）：手机点完，已连同一 topic 的大屏秒收到；后打开的大屏也能收到最新状态 */
+/* 本日状态拆成逐生操作集：活跃 good/weak 各带时间戳 t；撤下的记入 gone 墓碑（同带 t），整日清空记 clr。
+   合并规则：同一学生取 t 最大的一条；t<=clr 的作废。各端/两个 broker 反复交错也只会收敛，不会把新记录抹掉。 */
+function RD_dayOps(day){
+  const m={},clr=Number(day&&day.clr)||0;
+  const put=(n,k,t)=>{n=String(n);t=Number(t)||0;if(!m[n]||t>=m[n].t)m[n]={n:n,k:k,t:t};};
+  ((day&&day.good)||[]).forEach(x=>{if(x&&x.n)put(x.n,"good",x.t);});
+  ((day&&day.weak)||[]).forEach(x=>{if(x&&x.n)put(x.n,"weak",x.t);});
+  const gone=(day&&day.gone)||{};Object.keys(gone).forEach(n=>put(n,"",gone[n]));
+  return Object.keys(m).map(n=>m[n]).filter(o=>o.t>clr);
+}
+function RD_mergeDay(day,ops,clr){
+  clr=Number(clr)||0;
+  const m={};
+  RD_dayOps(day).forEach(o=>{m[o.n]={n:o.n,k:o.k,t:o.t};});
+  (ops||[]).forEach(o=>{ if(!o||typeof o.n!=="string")return;
+    const t=Number(o.t)||0,k=(o.k==="good"||o.k==="weak")?o.k:"";
+    if(!m[o.n]||t>m[o.n].t)m[o.n]={n:o.n,k:k,t:t};
+  });
+  const nc=Math.max(Number(day&&day.clr)||0,clr),good=[],weak=[],gone={};
+  Object.keys(m).forEach(n=>{const o=m[n];if(o.t<=nc)return;
+    if(o.k==="good")good.push({n:o.n,t:o.t});else if(o.k==="weak")weak.push({n:o.n,t:o.t});else gone[o.n]=o.t;});
+  good.sort((a,b)=>a.t-b.t);weak.sort((a,b)=>a.t-b.t);
+  return {good:good,weak:weak,gone:gone,clr:nc};
+}
+function RD_pubDebounced(){if(RD_rePubTimer)return;RD_rePubTimer=setTimeout(()=>{RD_rePubTimer=null;if(RD_anyReady())RD_publish();},250);}
+/* 发布全量当天状态（retain）：v2 携带逐生操作 ops(含时间戳) + 逻辑时钟 ts + 清空时间 clr；
+   仍保留 good/weak 纯名单，旧版页面也能读懂（向后兼容）。 */
 function RD_publish(){
   if(!RD_anyReady()){RD_pubOnReady=true;RD_mqttConnect();RD_syncBadge();return false;}
   const day=rdDay();
-  const payload={app:"rd",v:1,sender:RD_SENDER,date:RD_DATE,good:day.good.map(x=>x.n),weak:day.weak.map(x=>x.n),ts:Date.now()};
+  const ops=RD_dayOps(day).map(o=>({n:o.n,k:o.k,t:o.t}));
+  const payload={app:"rd",v:2,sender:RD_SENDER,date:RD_DATE,ts:RD_clk(),clr:Number(day.clr)||0,
+    good:day.good.map(x=>x.n),weak:day.weak.map(x=>x.n),ops:ops};
   const pkt=SYNC_P(payload,true,RD_MQTT_TOPIC);let n=0;
   RD_conns.forEach(cn=>{if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);n++;}catch(e){}}});
+  if(n)RD_pubOnReady=false;
   RD_syncBadge(n?"已同步":"同步失败");
   return n>0;
 }
 /* 收到早读 topic 消息：只覆盖当天展示数据 + 刷新展板/点选高亮，不写积分、不再广播（防回环）。 */
 function RD_onSyncMsg(o){
   if(!o||o.app!=="rd"||!o.date||o.sender===RD_SENDER)return;
-  const all=LS("g8_read",{}), t=Date.now();
-  all[o.date]={good:(o.good||[]).map(n=>({n:n,t:t})),weak:(o.weak||[]).map(n=>({n:n,t:t}))};
-  LSset("g8_read",all);RD_LAST_SYNC=t;
+  const all=LS("g8_read",{}),d=o.date,t0=Date.now();
+  const day=all[d]||{};
+  day.good=day.good||[];day.weak=day.weak||[];day.gone=day.gone||{};day.clr=Number(day.clr)||0;
+  const rts=Number(o.ts)||0;
+  if(rts>0)RD_clkSee(rts);
+  let merged,remoteOps,remoteClr=0;
+  if(Array.isArray(o.ops)){
+    /* v2：逐生合并（同一学生取时间戳最大的一条），不丢本机/别端的较新记录；旧 retain 重放也不会清空 */
+    remoteOps=o.ops;remoteClr=Number(o.clr)||0;
+    remoteOps.forEach(x=>{if(x&&Number(x.t)>0)RD_clkSee(x.t);});
+    merged=RD_mergeDay(day,remoteOps,remoteClr);
+  }else{
+    /* 兼容旧版(v1)整日快照：仅当它不比本地所知更新时才替换，防旧 broker 的旧 retain 抹掉新名单 */
+    let lmax=day.clr;
+    RD_dayOps(day).forEach(x=>{if(x.t>lmax)lmax=x.t;});
+    if(rts&&rts<lmax)return;   /* 比本机已知更旧的快照直接忽略 */
+    const t=rts||t0;
+    const g=(o.good||[]).filter(n=>typeof n==="string"),w=(o.weak||[]).filter(n=>typeof n==="string");
+    merged={good:g.map(n=>({n:n,t:t})),weak:w.map(n=>({n:n,t:t})),gone:{},clr:(g.length+w.length)?0:t};
+    remoteOps=[];remoteClr=merged.clr;
+  }
+  all[d]=merged;
+  LSset("g8_read",all);RD_LAST_SYNC=t0;
   /* 只刷展示相关 DOM，不碰积分页；逐格更新不重建点选区(保住手机横向滚动位置，点完不跳回最左) */
   rdPatchAll();
+  /* 合并后若本机仍有对端/该 broker 缺失的较新记录（离线点选，或另一线路曾半死丢发布），补发一次让各端与两条线路的 retain 收敛 */
+  if(d===RD_DATE&&RD_anyReady()){
+    const remoteSet={};
+    (remoteOps||[]).forEach(x=>{if(x&&typeof x.n==="string")remoteSet[x.n+":"+x.k+":"+(Number(x.t)||0)]=1;});
+    let extra=merged.clr>(Number(remoteClr)||0);
+    if(!extra){const lo=RD_dayOps(merged);for(let i=0;i<lo.length;i++){if(!remoteSet[lo[i].n+":"+lo[i].k+":"+lo[i].t]){extra=true;break;}}}
+    if(extra)RD_pubDebounced();
+  }
 }
 /* 同步状态角标：早读页顶栏 + 全屏层顶栏 */
 function RD_syncBadge(txt){
@@ -6571,7 +6657,7 @@ function RD_syncBadge(txt){
     el.textContent=(el.id==="rdmSync"?(conn?"📡 ":"📴 "):"")+label;
   });
 }
-function rdDay(d){const all=LS("g8_read",{});const day=all[d||RD_DATE]||{good:[],weak:[]};day.good=day.good||[];day.weak=day.weak||[];return day;}
+function rdDay(d){const all=LS("g8_read",{});const day=all[d||RD_DATE]||{};day.good=day.good||[];day.weak=day.weak||[];day.gone=day.gone||{};day.clr=Number(day.clr)||0;return day;}
 function rdStateOf(name,d){const day=rdDay(d);if(day.good.some(x=>x.n===name))return"good";if(day.weak.some(x=>x.n===name))return"weak";return"";}
 function rdStateCount(){const day=rdDay();return {good:day.good.length,weak:day.weak.length};}
 /* 点选：再点同一类=取消；good↔weak 直接切换。积分增量同步，局部重绘不整页刷新。 */
@@ -6580,11 +6666,13 @@ function rdMark(name,kind){
      iOS/微信点击时浏览器会把被点元素 scrollIntoView，连带把横向容器 scrollLeft 重置到最左。 */
   const _rds=[...document.querySelectorAll('#rdPick .rd-seat-scroll')];
   const _rdSl=_rds.map(el=>el.scrollLeft);
-  const all=LS("g8_read",{}), day=all[RD_DATE]||{good:[],weak:[]};
-  day.good=day.good||[];day.weak=day.weak||[];
+  const all=LS("g8_read",{}), day=all[RD_DATE]||{};
+  day.good=day.good||[];day.weak=day.weak||[];day.gone=day.gone||{};day.clr=Number(day.clr)||0;
   const cur=rdStateOf(name), next=(cur===kind)?"":kind;
+  const t=RD_clkTick();   /* Lamport 时钟：本机每次点选唯一且递增，云端合并按它判新旧 */
   day.good=day.good.filter(x=>x.n!==name);day.weak=day.weak.filter(x=>x.n!==name);
-  if(next)day[next].push({n:name,t:Date.now()});
+  if(next){day[next].push({n:name,t:t});delete day.gone[name];}
+  else{day.gone[name]=t;}   /* 撤下也留时间戳墓碑：别端旧状态合并时不会把它复活 */
   all[RD_DATE]=day;LSset("g8_read",all);
   const key="rd:"+RD_DATE+":"+name;
   const oldPT=LS("g8_pt",[]);
@@ -6723,7 +6811,9 @@ function rdClear(){
   const day=rdDay(),n=day.good.length+day.weak.length;
   if(!n){cfmAsk({title:'暂无记录',msg:`${RD_DATE} 还没有早读记录，无需清空。`,icon:'ℹ️',ok:'知道了',blue:true},null);return;}
   cfmAsk({title:'清空本日早读',msg:`将撤下 ${RD_DATE} 全部 ${n} 人的表扬/提醒，对应积分一并撤销。此操作会同步到大屏。`,icon:'🧹',ok:'确认清空'},()=>{
-    const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
+    const all=LS("g8_read",{});
+    all[RD_DATE]={good:[],weak:[],gone:{},clr:RD_clkTick()};   /* 留 clr 时间戳：比它旧的对端记录合并后也作废，不会被旧 retain 复活 */
+    LSset("g8_read",all);
     const pre="rd:"+RD_DATE+":";
     const isRd=e=>e&&typeof e.hwId==="string"&&e.hwId.indexOf(pre)===0;   /* 类型守卫：脏数据 hwId 非字符串不致崩溃 */
     LS("g8_pt",[]).filter(isRd).forEach(e=>PT_markDel(e.id));
