@@ -53,7 +53,7 @@ header .t2::-webkit-scrollbar{display:none}
 #subnav button:active{transform:scale(.95)}
 #subnav button.on{background:#fff;color:var(--c1);font-weight:800;border-color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 /* 底部固定 Tab 栏 */
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);border-top:.5px solid rgba(15,23,42,.10);box-shadow:0 -1px 0 rgba(15,23,42,.04),0 -8px 22px -10px rgba(15,23,42,.14);padding:5px 4px calc(7px + env(safe-area-inset-bottom));max-width:920px;margin:0 auto;isolation:isolate}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:#fff;border-top:.5px solid rgba(15,23,42,.10);box-shadow:0 -1px 0 rgba(15,23,42,.04),0 -8px 22px -10px rgba(15,23,42,.14);padding:5px 4px calc(7px + env(safe-area-inset-bottom));max-width:920px;margin:0 auto;isolation:isolate}
 #tabbar button{flex:1;border:none;background:transparent;color:#94a3b8;padding:4px 2px;border-radius:12px;font-size:11px;cursor:pointer;transition:transform .12s ease,background .2s ease,color .2s ease;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15;position:relative;-webkit-tap-highlight-color:transparent}
 #tabbar button .tic{position:relative;display:inline-flex}
 #tabbar button .ic{font-size:21px;line-height:1;transition:transform .15s ease}
@@ -404,6 +404,16 @@ body.ready #skeleton{opacity:0;pointer-events:none;visibility:hidden}
 .hw-rec-aud{font-size:11.5px;color:var(--mut);margin-top:3px}
 .hw-rec-body{margin-top:2px}
 .hw-penalty{font-size:12px;color:var(--mut);margin-top:8px}
+.hw-sit{margin-top:10px;border-top:1px dashed #e2e8f0;padding-top:8px}
+.hw-sit.none{font-size:11.5px;color:#94a3b8;border-top-style:dotted}
+.hw-sit-h{font-size:12px;font-weight:800;color:var(--c1);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.hw-sit-sum{font-size:11px;font-weight:700;color:var(--mut)}
+.hw-sit-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid #f1f5f9;font-size:12px}
+.hw-sit-row:last-child{border-bottom:none}
+.hw-sit-r{color:var(--mut);font-size:11.5px}
+.hw-sit-rgt{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.hw-sit-del{color:#cbd5e1;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;-webkit-tap-highlight-color:transparent}
+.hw-sit-del:active{color:#ef5350}
 @media(hover:hover){.hw-rec-head:hover .hw-chev{background:#e7ecf7}}
 /* 作业「面向」分段选择 + 部分同学选择芯片 */
 .seg{display:inline-flex;background:#eef2f7;border-radius:10px;padding:3px;gap:3px}
@@ -1368,7 +1378,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="b15b114b";
+const BUILD="99967699";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -1759,7 +1769,7 @@ let REC_AUD=null;        // 抽背面向：null=全班；数组=已选学生名�
 let REC_AUD_WEAK=false;  // 抽背面向：是否处于「薄弱」联动预选模式（高亮用）
 let HW_COLLAPSED=new Set(LS("g16_hw_collapsed",[])); // 作业记录折叠状态（存 id 集合，持久化）
 let HW_SEARCH="";        // 作业登记搜索框（姓名/拼音/首字母）
-let HW_GROUP=true;       // 作业chip是否按「未交/已交」分组
+let HW_SORT="undone";    // 作业chip排序档：undone=未交优先 / pinyin=拼音序 / seat=座位序（循环切换）
 let HW_UNDO=null;        // 作业批量操作撤销快照 {id, prevDone, label}
 function hwToggleCollapse(id){if(HW_COLLAPSED.has(id))HW_COLLAPSED.delete(id);else HW_COLLAPSED.add(id);LSset("g16_hw_collapsed",[...HW_COLLAPSED]);refresh();}
 /* 姓名匹配：输入中文/全拼/首字母均命中 */
@@ -1769,6 +1779,15 @@ function hwNameMatch(n,q){
   if(!q)return true;
   const py=(DATA.meta.initials||{})[n]||"", sm=(DATA.meta.initials||{})[n+"@sm"]||"";
   return n.toLowerCase().includes(q)||py.includes(q)||sm.includes(q);
+}
+/* 按当前排序档排列 chip 名单：拼音序用注入的全拼；其余保持 roster 座位序 */
+function hwSortNames(names){
+  if(HW_SORT!=="pinyin")return names.slice();
+  const ini=DATA.meta.initials||{};
+  return names.slice().sort((a,b)=>{
+    const pa=ini[a]||a, pb=ini[b]||b;
+    return pa.localeCompare(pb,"en");
+  });
 }
 /* 局部重渲染单条作业记录（不重建整页，消除抖动 + 保住滚动位置/输入草稿） */
 function hwRepaint(id){
@@ -1786,7 +1805,7 @@ function hwRepaint(id){
 }
 /* 单条作业记录的 body HTML（供整页渲染与局部重渲染共用，保持一致） */
 function hwRecBodyHTML(it){
-  const aud=audList(it), done=new Set(it.done||[]);
+  const aud=hwSortNames(audList(it)), done=new Set(it.done||[]);
   const undone=aud.filter(n=>!done.has(n));
   const gridCls=HW_MODE==="praise"?"mode-praise":HW_MODE==="critic"?"mode-critic":"";
   const q=HW_SEARCH.trim();
@@ -1795,8 +1814,8 @@ function hwRecBodyHTML(it){
   const chip=(n)=>{
     const on=done.has(n);
     const cls=HW_MODE==="praise"?"hw-chip":HW_MODE==="critic"?"hw-chip":(on?"hw-chip done":"hw-chip");
-    const fn=HW_MODE==="praise"?`hwPraise('${n}')`:HW_MODE==="critic"?`hwCritic('${n}')`:`hwToggleLocal(${it.id},'${n}')`;
-    return `<span class="hw-chip-wrap"><span class="${cls}" onclick="${fn}">${n}</span><span class="hw-mini up" title="表扬+2（可填事由）" onclick="hwQuickPraise('${n}')">👍</span><span class="hw-mini dn" title="批评−2（可填事由）" onclick="hwQuickCritic('${n}')">👎</span></span>`;
+    const fn=HW_MODE==="praise"?`hwPraise(${it.id},'${n}')`:HW_MODE==="critic"?`hwCritic(${it.id},'${n}')`:`hwToggleLocal(${it.id},'${n}')`;
+    return `<span class="hw-chip-wrap"><span class="${cls}" onclick="${fn}">${n}</span><span class="hw-mini up" title="表扬+2（可填事由）" onclick="hwQuickPraise(${it.id},'${n}')">👍</span><span class="hw-mini dn" title="批评−2（可填事由）" onclick="hwQuickCritic(${it.id},'${n}')">👎</span></span>`;
   };
   let h=`<div style="margin-top:11px;display:flex;gap:8px;flex-wrap:wrap">
     <button class="bigbtn" style="background:#e8f5e9;border-color:#43a047;color:#2e7d32" onclick="hwAllDone(${it.id})">✅ 全部已交</button>
@@ -1808,14 +1827,26 @@ function hwRecBodyHTML(it){
   if(HW_UNDO&&HW_UNDO.id===it.id)
     h+=`<div class="hw-undo"><span>${HW_UNDO.label}</span><button onclick="hwUndo(${it.id})">↩ 撤销</button></div>`;
   if(q) h+=`<div class="hw-search-hint">搜索「${q}」命中 ${vis.length} 人</div>`;
-  if(HW_GROUP && HW_MODE==="normal"){
+  if(HW_SORT==="undone" && HW_MODE==="normal"){
     h+=`<div class="hw-grp-t">未交 <b>${visUndone.length}</b></div><div class="hw-grid ${gridCls}">${visUndone.map(chip).join("")||'<span class="none">无</span>'}</div>`;
     h+=`<div class="hw-grp-t done">已交 <b>${visDone.length}</b></div><div class="hw-grid ${gridCls}">${visDone.map(chip).join("")||'<span class="none">无</span>'}</div>`;
   }else{
     h+=`<div class="hw-grid ${gridCls}">${vis.map(chip).join("")||'<span class="none">无匹配学生</span>'}</div>`;
   }
   if(it.penalty) h+=`<div class="hw-penalty">已执行未交扣分：${it.penalty} 分/人</div>`;
+  h+=hwSituationHTML(it.id);   /* 本条作业的表扬/批评/扣分情况记录，直接可见 */
   return h;
+}
+/* 本条作业的情况记录（表扬/批评/未交扣分）：从积分流水按 hwId 过滤 */
+function hwSituationHTML(id){
+  const recs=LS("g16_pt",[]).filter(e=>e.hwId===id);
+  if(!recs.length)return `<div class="hw-sit none">📋 本条暂无情况记录（点姓名旁 👍/👎 记录事由）</div>`;
+  const good=recs.filter(e=>e.delta>0).length, bad=recs.filter(e=>e.delta<0).length;
+  let h=`<div class="hw-sit"><div class="hw-sit-h">📋 本条情况记录 <span class="hw-sit-sum">👍${good} · 👎${bad}</span></div>`;
+  recs.slice().reverse().forEach(e=>{
+    h+=`<div class="hw-sit-row"><span><b>${e.name}</b>${srcTag(e.source)} <span class="hw-sit-r">${esc(e.reason||"")}</span></span><span class="hw-sit-rgt"><b style="color:${e.delta>0?'var(--ok)':'var(--red)'}">${e.delta>0?'+':''}${e.delta}</b><span class="hw-sit-del" title="删除该记录" onclick="hwDelSit(${e.id},${id})">×</span></span></div>`;
+  });
+  return h+`</div>`;
 }
 /* 人性化时间：刚刚 / N分钟前 / N小时前 / 昨天 / N天前 / 月-日 */
 function relTime(t){if(!t)return"";const d=new Date(t),diff=Date.now()-d.getTime();const m=60000,h=3600000,day=86400000;const p=n=>String(n).padStart(2,"0");if(diff<0)return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;if(diff<m)return"刚刚";if(diff<h)return Math.floor(diff/m)+"分钟前";if(diff<day)return Math.floor(diff/h)+"小时前";if(diff<2*day)return"昨天";if(diff<7*day)return Math.floor(diff/day)+"天前";return `${p(d.getMonth()+1)}-${p(d.getDate())}`;}
@@ -4878,8 +4909,8 @@ function vHomework(){
   /* 搜索 + 分组工具条：姓名/全拼/首字母实时过滤；分组把未交排前面。局部更新，不整页重建 */
   h+=`<div class="card hw-tools"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <input id="hwSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr / yuan" value="${HW_SEARCH.replace(/"/g,'&quot;')}" style="flex:1;min-width:180px" oninput="hwOnSearch(this.value)">
-    <button class="bigbtn ${HW_GROUP?'hw-grp-on':''}" style="flex:0;min-width:118px;background:${HW_GROUP?'#eef2ff':'#fff'};border-color:${HW_GROUP?'var(--c1)':'#e2e8f0'};color:${HW_GROUP?'var(--c1)':'var(--mut)'};font-size:13px" onclick="hwToggleGroup()">${HW_GROUP?'📊 未交优先':'▦ 原座位序'}</button>
-  </div><div class="note" style="margin-top:7px">搜索支持中文、全拼、首字母（如 <b>袁邦润</b> → <b>ybr</b> / <b>yuanbangrun</b>）；开「未交优先」时每条记录按未交/已交分组，未交排前，方便逐个点名。</div></div>`;
+    <button class="bigbtn" id="hwSortBtn" style="flex:0;min-width:118px;background:${HW_SORT==='undone'?'#eef2ff':'#fff'};border-color:${HW_SORT==='undone'?'var(--c1)':'#e2e8f0'};color:${HW_SORT==='undone'?'var(--c1)':'var(--mut)'};font-size:13px" onclick="hwCycleSort()" title="点击切换排序">${{undone:'📊 未交优先',pinyin:'🔤 拼音序',seat:'▦ 座位序'}[HW_SORT]}</button>
+  </div><div class="note" style="margin-top:7px">搜索支持中文、全拼、首字母（如 <b>袁邦润</b> → <b>ybr</b> / <b>yuanbangrun</b>）。点右侧按钮循环切换排序：<b>未交优先</b> → <b>拼音序</b> → <b>座位序</b>。每条记录下方直接显示本条的表扬/批评/扣分情况。</div></div>`;
   if(!HW.length) h+=`<div class="empty">暂无作业记录，先添加一条。</div>`;
   HW.slice().reverse().forEach(it=>{
     const aud=audList(it);
@@ -4997,28 +5028,48 @@ function hwOnSearch(v){
   });
   const c=document.getElementById("hwSearch");if(c)c.value=v;
 }
-/* 未交优先 / 原座位序 切换 */
-function hwToggleGroup(){HW_GROUP=!HW_GROUP;refresh();}
+/* 排序三态循环：未交优先 → 拼音序 → 座位序 → …；局部重渲染本页卡片，不整页刷新 */
+function hwCycleSort(){
+  HW_SORT=HW_SORT==="undone"?"pinyin":HW_SORT==="pinyin"?"seat":"undone";
+  const b=document.getElementById("hwSortBtn");
+  if(b){b.textContent=({undone:"📊 未交优先",pinyin:"🔤 拼音序",seat:"▦ 座位序"})[HW_SORT];
+    b.style.background=HW_SORT==="undone"?"#eef2ff":"#fff";
+    b.style.color=HW_SORT==="undone"?"var(--c1)":"var(--mut)";
+    b.style.borderColor=HW_SORT==="undone"?"var(--c1)":"#e2e8f0";}
+  document.querySelectorAll(".hw-rec").forEach(c=>{
+    const it=LS("g16_hw",[]).find(x=>x.id==c.dataset.id);
+    const body=c.querySelector(".hw-rec-body");
+    if(it&&body)body.innerHTML=hwRecBodyHTML(it);
+  });
+}
 function setHWMode(m){HW_MODE=(HW_MODE===m)?"normal":m;refresh();}
-function ptPush(name,delta,source,reason){const PT=LS("g16_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason,source});LSset("g16_pt",PT);}
-/* 快捷表扬/批评：点姓名旁按钮 → 输入事由 → 记入积分，局部反馈不整页重建 */
-function hwQuickPraise(name){
+function ptPush(name,delta,source,reason,hwId){const PT=LS("g16_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason,source,hwId:hwId||null});LSset("g16_pt",PT);}
+/* 快捷表扬/批评：点姓名旁按钮 → 输入事由 → 记入积分（关联本条作业 hwId），局部反馈不整页重建 */
+function hwQuickPraise(id,name){
   const reason=prompt(`👍 表扬「${name}」——请输入事由（如：作业工整、主动帮同学讲题）`,"作业表现优秀");
   if(reason===null)return;
-  ptPush(name,2,"praise",reason.trim()||"作业表扬");hwFlash(name,"👍 +2");
+  ptPush(name,2,"praise",reason.trim()||"作业表扬",id);
+  hwRepaint(id);hwFlash(name,"👍 +2");
 }
-function hwQuickCritic(name){
+function hwQuickCritic(id,name){
   const reason=prompt(`👎 批评「${name}」——请输入事由（如：作业未交、抄袭、敷衍）`,"作业未交");
   if(reason===null)return;
-  ptPush(name,-2,"critic",reason.trim()||"作业批评");hwFlash(name,"👎 −2");
+  ptPush(name,-2,"critic",reason.trim()||"作业批评",id);
+  hwRepaint(id);hwFlash(name,"👎 −2");
+}
+/* 删除本条作业下的单条情况记录 */
+function hwDelSit(ptId,hwId){
+  LSset("g16_pt",LS("g16_pt",[]).filter(e=>e.id!==ptId));
+  hwRepaint(hwId);
 }
 /* 操作瞬时反馈：给对应 chip 闪一下边框（toast 已关闭，用 DOM 反馈） */
 function hwFlash(name,txt){
   const els=[...document.querySelectorAll(".hw-chip")].filter(e=>e.textContent.trim()===name);
   els.forEach(e=>{e.style.outline="2px solid #f59e0b";setTimeout(()=>e.style.outline="",700);});
 }
-function hwPraise(name){ptPush(name,2,"praise","作业表扬");hwFlash(name,"👍 +2");}
-function hwCritic(name){ptPush(name,-2,"critic","作业批评");hwFlash(name,"👎 −2");}
+/* 情况记录只有一个来源：积分流水 g16_pt 里 hwId===本条作业id。摘要在导出时也会带上（见 exportPoints / hwExport）。 */
+function hwPraise(id,name){ptPush(name,2,"praise","作业表扬",id);hwRepaint(id);hwFlash(name,"👍 +2");}
+function hwCritic(id,name){ptPush(name,-2,"critic","作业批评",id);hwRepaint(id);hwFlash(name,"👎 −2");}
 function toast(msg){/* 按用户要求：全部提示语已关闭，toast 置为空操作（调用处保留，避免误删破坏逻辑） */}
 
 /* 发布到云端专属可见反馈：与全局 toast 无关（全局 toast 已按需求关闭）。
