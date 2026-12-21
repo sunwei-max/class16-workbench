@@ -530,6 +530,45 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
 .rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
 @media(max-width:520px){.rd-board{grid-template-columns:1fr}.rd-name{font-size:26px}}
+/* 全屏投屏：顶部大字展板(主体) + 顶部控制条 + 底部紧凑点选条；只显示展板和按钮，节约地方 */
+#rdMask{position:fixed;inset:0;background:linear-gradient(135deg,#08163a 0%,#241046 100%);z-index:210;display:none;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px;color:#fff}
+#rdMask.show{display:flex}
+.rdm-bar{display:flex;align-items:center;gap:10px;flex:none;margin-bottom:10px}
+.rdm-ttl{font-size:clamp(20px,3.4vw,38px);font-weight:900;letter-spacing:1px;flex:1;white-space:nowrap}
+.rdm-sync{font-size:clamp(11px,1.5vw,15px);font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.12);color:#c7d2fe;white-space:nowrap}
+.rdm-sync.on{background:rgba(34,197,94,.25);color:#86efac}
+.rdm-btn{font-size:clamp(13px,1.8vw,18px);font-weight:800;padding:8px 16px;border-radius:12px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;cursor:pointer;white-space:nowrap;flex:none}
+.rdm-btn:active{transform:scale(.95)}
+.rdm-btn.red{background:rgba(239,68,68,.28);border-color:#f87171}
+#rdmBoard{flex:1;min-height:0;display:flex;margin-top:0}
+#rdmBoard>.rd-board{flex:1;width:100%;height:100%;margin-top:0;gap:14px;overflow:hidden}
+#rdmBoard .rd-col{min-height:0;overflow:hidden;padding:18px;display:flex;flex-direction:column;border-radius:20px}
+#rdmBoard .rd-names{overflow:hidden;align-content:flex-start}
+#rdmBoard .rd-col h4{font-size:clamp(20px,3.4vw,38px)}
+#rdmBoard .rd-name{font-size:clamp(26px,5vw,64px);padding:12px 22px}
+.rdm-pick{flex:none;max-height:30vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
+.rdm-pick-hd{font-size:13px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.rdm-minis{display:flex;flex-wrap:wrap;gap:6px}
+.rdm-chip{display:inline-flex;align-items:center;border-radius:10px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(12px,1.5vw,16px);font-weight:800}
+.rdm-chip .c-nm{padding:5px 6px;white-space:nowrap}
+.rdm-chip .c-b{padding:5px 8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rdm-chip .c-b.up{background:rgba(34,197,94,.16);color:#86efac}
+.rdm-chip .c-b.dn{background:rgba(239,68,68,.16);color:#fca5a5}
+.rdm-chip.good{background:rgba(34,197,94,.35);border-color:#4ade80}
+.rdm-chip.weak{background:rgba(239,68,68,.32);border-color:#f87171}
+.rd-sync-badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#64748b;white-space:nowrap}
+.rd-sync-badge.ok{background:#e8f5e9;color:#2e7d32}
+.rd-sync-badge.wait{background:#fff3e0;color:#e65100}
+.rd-sync-badge.err{background:#fef2f2;color:#c62828}
+@media(max-width:520px){
+  #rdmBoard>.rd-board{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  #rdmBoard .rd-name{font-size:clamp(24px,8vw,44px)}
+  .rdm-pick{max-height:32vh}
+  .rdm-bar .rdm-ttl{font-size:clamp(15px,4.2vw,20px)}
+  .rdm-bar .rdm-sync{font-size:10px;padding:4px 7px}
+  .rdm-bar .rdm-btn{padding:6px 10px;font-size:12px}
+  .rdm-bar{gap:5px}
+}
 #randName{font-size:62px;font-weight:900;letter-spacing:4px;text-shadow:0 6px 26px rgba(0,0,0,.4);line-height:1.1}
 #randName.pop{animation:pop .42s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.16)}100%{transform:scale(1);opacity:1}}
@@ -1266,6 +1305,23 @@ tr.rowc:active{background:#eef2ff}
 <!-- 随机点名 抽取弹层 -->
 <div id="randMask"><span id="randClose" onclick="randClose()">✕</span><div id="randName">准备</div><div id="randSub">点击下方按钮开始随机点名</div></div>
 
+<!-- 早读之星 全屏投屏层（展板+控制按钮+紧凑点选，独立节点不受 main 重建影响） -->
+<div id="rdMask">
+  <div class="rdm-bar">
+    <div class="rdm-ttl">📣 早读之星 · <span id="rdmDate"></span></div>
+    <div class="rdm-sync" id="rdmSync">📴 未连接</div>
+    <button class="rdm-btn" onclick="rdFullClose()">✕ 退出</button>
+  </div>
+  <div id="rdmBoard"></div>
+  <div class="rdm-pick">
+    <div class="rdm-pick-hd">👆 点名上墙 <span id="rdmPickStat" style="font-weight:600;opacity:.7"></span></div>
+    <div class="rdm-minis" id="rdmPick"></div>
+  </div>
+  <div class="rdm-bar" style="margin:10px 0 0;justify-content:flex-end">
+    <button class="rdm-btn red" onclick="rdClear()">🧹 清空本日</button>
+  </div>
+</div>
+
 <!-- 成绩单科详情 弹层 -->
 <div id="scDetailMask" class="sd-mask" onclick="if(event.target===this)scDetailClose()">
   <div class="sd-card">
@@ -1421,7 +1477,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="9b701fbc";
+const BUILD="42bdb97b";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -2081,6 +2137,7 @@ function boot(){
   function closeModals(){
     ["ttModal","impModal","shareLinkMask","scDetailMask"].forEach(id=>{const e=document.getElementById(id);if(e)e.classList.remove("show");});
     const rm=document.getElementById("randMask"); if(rm&&rm.classList.contains("show")&&typeof randClose==="function")randClose();
+    const rd=document.getElementById("rdMask"); if(rd&&rd.classList.contains("show")&&typeof rdFullClose==="function")rdFullClose();
     const nm=document.getElementById("newsModal"); if(nm&&nm.classList.contains("show")&&typeof closeNewsModal==="function")closeNewsModal();
   }
   window.addEventListener("keydown",e=>{
@@ -2625,6 +2682,7 @@ function decoH3(){
 
 function go(t){
   closeHistory();  /* 切页即关历史弹层，避免座位/课表预览串页 */
+  if(t!=="rd"&&typeof rdFullClose==="function")rdFullClose();  /* 离开早读页即关全屏投屏层 */
   if(ZX_TIMER){clearInterval(ZX_TIMER);ZX_TIMER=null;}  /* 离开作息页即停定时器 */
   if(TT_TIMER){clearInterval(TT_TIMER);TT_TIMER=null;}  /* 离开课表页即停定时器 */
   if(PARENT&&t!=="pf"){t="pf";toast("家长版仅支持查询孩子成绩");}  /* 家长版锁定：只能查一生一档 */
@@ -4811,8 +4869,8 @@ const SYNC_BROKERS=[{name:"hivemq",url:"wss://broker.hivemq.com:8884/mqtt"},{nam
 function SYNC_u(s){return Array.from(new TextEncoder().encode(s));}
 function SYNC_v(n){var r=[];do{var b=n&127;n>>=7;if(n)b|=128;r.push(b);}while(n);return r;}
 function SYNC_C(){var p=SYNC_u("MQTT"),c=SYNC_u("mb"+Date.now()+Math.random().toString(36).slice(2,6));var h=[0,4].concat(p,[4,2,0,60]);var d=[(c.length>>8)&255,c.length&255].concat(c);return new Uint8Array([16].concat(SYNC_v(h.length+d.length),h,d));}
-function SYNC_S(){var subs=[SYNC_token,SYNC_token+"_scr"];var body=[0,1];subs.forEach(function(t){var a=SYNC_u(t);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);body=body.concat(pl);});return new Uint8Array([130].concat(SYNC_v(body.length),body));}
-function SYNC_P(obj,retain){var a=SYNC_u(SYNC_token);var tf=[(a.length>>8)&255,a.length&255].concat(a);var pb=SYNC_u(JSON.stringify(obj));var body=tf.concat(pb);var fh=0x30|(retain?1:0);return new Uint8Array([fh].concat(SYNC_v(body.length),body));}
+function SYNC_S(){var subs=[SYNC_token,SYNC_token+"_scr",SYNC_token+"_rd"];var body=[0,1];subs.forEach(function(t){var a=SYNC_u(t);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);body=body.concat(pl);});return new Uint8Array([130].concat(SYNC_v(body.length),body));}
+function SYNC_P(obj,retain,topic){var a=SYNC_u(topic||SYNC_token);var tf=[(a.length>>8)&255,a.length&255].concat(a);var pb=SYNC_u(JSON.stringify(obj));var body=tf.concat(pb);var fh=0x30|(retain?1:0);return new Uint8Array([fh].concat(SYNC_v(body.length),body));}
 function SYNC_decode(arr){try{return new TextDecoder("utf-8",{fatal:false}).decode(arr);}catch(e){return "";}}
 function SYNC_parsePublish(buf){var off=1,mult=1,len=0,b;do{b=buf[off++];len+=(b&127)*mult;mult*=128;}while(b&128);var tlen=(buf[off]<<8)|buf[off+1];off+=2;var topic=SYNC_decode(buf.slice(off,off+tlen));off+=tlen;if(((buf[0]>>1)&3)>0)off+=2;var payload=SYNC_decode(buf.slice(off));return{topic:topic,payload:payload};}
 function SYNC_tokenFromUrl(u){try{var p=new URL(u).searchParams.get("t");return (p||"").trim();}catch(e){var m=(u||"").match(/[?&]t=([^&]+)/);return m?decodeURIComponent(m[1]):"";}}
@@ -4830,22 +4888,25 @@ function SYNC_openConn(cn){if(!SYNC_token)return;try{var ws=new WebSocket(cn.cfg
   ws.onmessage=function(ev){var buf=new Uint8Array(ev.data);var type=buf[0]>>4;
     if(type===2){ws.send(SYNC_S());cn.ready=true;SYNC_refreshStatus();
       if(SYNC_publishOnReady){SYNC_publishOnReady=false;SYNC_publish(SYNC_rollPayload());toast("✅ 已同步到看板");}}
-    else if(type===3){try{var p=SYNC_parsePublish(buf);if(p.topic===SYNC_token||p.topic===SYNC_token+"_scr"){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}SYNC_onData(o);}}catch(e){}}};
+    else if(type===3){try{var p=SYNC_parsePublish(buf);/* 早读专用 topic：只更新大屏展板，不写点名看板数据 */
+      if(typeof RD_onSyncMsg==="function"&&p.topic===SYNC_token+"_rd"){var ro={};try{ro=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(ro);}
+      else if(p.topic===SYNC_token||p.topic===SYNC_token+"_scr"){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}SYNC_onData(o);}}catch(e){}}};
   ws.onclose=function(){cn.ready=false;SYNC_refreshStatus();SYNC_scheduleReconnect(cn);};
   ws.onerror=function(){cn.ready=false;SYNC_refreshStatus();try{ws.close();}catch(e){}};
 }catch(err){cn.ready=false;SYNC_refreshStatus();SYNC_scheduleReconnect(cn);}}
 function SYNC_refreshStatus(){var okN=0;for(var i=0;i<SYNC_conns.length;i++){if(SYNC_conns[i].ready)okN++;}
-  if(SYNC_conns.length===0){SYNC_setStatus("未连接","wait");return;}
+  if(SYNC_conns.length===0){SYNC_setStatus("未连接","wait");if(typeof RD_syncBadge==="function")RD_syncBadge();return;}
   if(okN>0)SYNC_setStatus("已连接 · 实时同步中（"+okN+"/"+SYNC_conns.length+"）","ok");
-  else SYNC_setStatus("连接中…（多线路重试中）","wait");}
+  else SYNC_setStatus("连接中…（多线路重试中）","wait");
+  if(typeof RD_syncBadge==="function")RD_syncBadge();}
 function SYNC_scheduleReconnect(cn){if(cn.timer)clearTimeout(cn.timer);cn.retry++;cn.timer=setTimeout(function(){SYNC_openConn(cn);},Math.min(8000,1000*cn.retry));}
 function SYNC_connect(url){if(url==null){var urlEl=document.getElementById("syncUrl");url=urlEl?urlEl.value.trim():"";}SYNC_token=SYNC_tokenFromUrl(url);
   if(!SYNC_token){SYNC_setStatus("未检测到 ?t= 口令","err");return;}
   LSset("g8_sync_url",url);SYNC_setStatus("连接中…","wait");
   SYNC_conns.forEach(function(c){try{c.ws&&c.ws.close();}catch(e){}});SYNC_conns=[];
   SYNC_BROKERS.forEach(function(b){var cn={cfg:b,ws:null,ready:false,retry:0,timer:null};SYNC_conns.push(cn);SYNC_openConn(cn);});}
-function SYNC_publish(obj){if(!SYNC_token){SYNC_setStatus("未连接","err");return false;}if(!SYNC_anyReady()){SYNC_setStatus("暂无可用线路","err");return false;}
-  var pkt=SYNC_P(obj,true),sent=0;SYNC_conns.forEach(function(cn){if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);sent++;}catch(e){}}});
+function SYNC_publish(obj,topic){if(!SYNC_token){SYNC_setStatus("未连接","err");return false;}if(!SYNC_anyReady()){SYNC_setStatus("暂无可用线路","err");return false;}
+  var pkt=SYNC_P(obj,true,topic),sent=0;SYNC_conns.forEach(function(cn){if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);sent++;}catch(e){}}});
   return sent>0;}
 function SYNC_rollPayload(){var m=LS("g8_roll",{})[ROLL_DATE]||{};var nm=rollRoster();var leave=nm.filter(function(n){var st=m[n]||"到";return st==="请";});
   var auto=LS("g8_sync_mode","manual")==="auto";var ta=document.getElementById("syncT");
@@ -6349,9 +6410,50 @@ function randClose(){const mask=document.getElementById("randMask");clearInterva
    数据：g8_read = { [date]: { good:[{n,t}], weak:[{n,t}] } }，按天存、当天每生仅一状态。
    积分：每条早读流水 hwId="rd:<date>:<name>"，切换状态先撤旧流水再记新流水，净值始终正确。
    点选区照搬座位表 3-3-3 走道 + 讲台前2人（seatData），每格 👍|名字|👎 仿作业按钮；搜索高亮。
-   展示板常驻页面顶部即投屏画面，点座位即上墙（无全屏步骤）。转出学生本就不在座位表，天然不出现。 */
+   展示板常驻页面顶部；点「全屏展示」进投屏层（展板+控制按钮+紧凑点选条，节约地方）。
+   同步：复用看板口令，早读专用 topic=口令+"_rd"，发全量名单(retain)，多端展板秒同步；
+        收到远端只更新展板/点选高亮、不重复记积分（积分只在操作端记），用 sender 标识防回环。 */
 let RD_DATE=todayStr();
 let RD_SEARCH="";
+let RD_SENDER="rd"+Date.now()+Math.floor(Math.random()*1e6);  /* 本端标识，防自己发的消息回环 */
+let RD_LAST_SYNC=0;                                            /* 最近一次远端同步时间戳 */
+/* 早读 topic：复用现有看板口令（g8_sync_url 的 ?t=），独立子 topic 不污染点名数据 */
+function RD_topic(){return SYNC_token?SYNC_token+"_rd":"";}
+/* 发布全量当天名单（retain），供大屏/手机秒同步。仅在已连接时发。 */
+function RD_publish(){
+  if(!SYNC_token||!SYNC_anyReady()){RD_syncBadge();return false;}
+  const day=rdDay();
+  const payload={app:"rd",v:1,sender:RD_SENDER,date:RD_DATE,good:day.good.map(x=>x.n),weak:day.weak.map(x=>x.n),ts:Date.now()};
+  const ok=SYNC_publish(payload,RD_topic());
+  RD_syncBadge(ok?"已同步":"同步失败");
+  return ok;
+}
+/* 收到早读 topic 消息：只覆盖当天展示数据 + 刷新展板/点选高亮，不写积分、不再广播（防回环）。 */
+function RD_onSyncMsg(o){
+  if(!o||o.app!=="rd"||!o.date||o.sender===RD_SENDER)return;
+  const all=LS("g8_read",{}), t=Date.now();
+  all[o.date]={good:(o.good||[]).map(n=>({n:n,t:t})),weak:(o.weak||[]).map(n=>({n:n,t:t}))};
+  LSset("g8_read",all);RD_LAST_SYNC=t;
+  /* 只刷展示相关 DOM，不碰积分页；在早读页/全屏层都刷新 */
+  const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
+  const mboard=document.getElementById("rdmBoard");if(mboard)mboard.innerHTML=rdBoardHTML();
+  const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
+  const mpick=document.getElementById("rdmPick");if(mpick)mpick.innerHTML=rdmPickHTML();
+  const st=rdStateCount(),g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
+  if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
+  const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
+  RD_syncBadge("已同步");
+}
+/* 同步状态角标：早读页顶栏 + 全屏层顶栏 */
+function RD_syncBadge(txt){
+  const conn=!!(SYNC_token&&SYNC_anyReady());
+  const label=txt||(conn?(RD_LAST_SYNC?"已同步·实时":"已连接·实时同步"):"未连接·仅本机");
+  const cls=conn?"ok":"";
+  [document.getElementById("rdSyncBadge"),document.getElementById("rdmSync")].forEach(el=>{
+    if(!el)return;el.className=(el.id==="rdmSync"?"rdm-sync":"rd-sync-badge")+(cls?" "+cls:"");
+    el.textContent=(el.id==="rdmSync"?(conn?"📡 ":"📴 "):"")+label;
+  });
+}
 function rdDay(d){const all=LS("g8_read",{});const day=all[d||RD_DATE]||{good:[],weak:[]};day.good=day.good||[];day.weak=day.weak||[];return day;}
 function rdStateOf(name,d){const day=rdDay(d);if(day.good.some(x=>x.n===name))return"good";if(day.weak.some(x=>x.n===name))return"weak";return"";}
 function rdStateCount(){const day=rdDay();return {good:day.good.length,weak:day.weak.length};}
@@ -6369,15 +6471,29 @@ function rdMark(name,kind){
   else if(next==="weak")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:-2,reason:"早读声音偏小",source:"critic",hwId:key});
   LSset("g8_pt",PT);
   rdRepaint();
+  RD_publish();   /* 全量名单推到大屏/手机，秒同步 */
 }
-/* 局部重绘：座位点选区 + 展示板 + 统计，不重建整页，消除抖动 */
+/* 局部重绘：座位点选区 + 展示板 + 统计 + 全屏层，不重建整页，消除抖动 */
 function rdRepaint(){
   const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
   const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
+  const mpick=document.getElementById("rdmPick");if(mpick)mpick.innerHTML=rdmPickHTML();
+  const mboard=document.getElementById("rdmBoard");if(mboard)mboard.innerHTML=rdBoardHTML();
   const st=rdStateCount();
   const g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
   if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
+  const ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
   renderTabBadges();
+}
+/* 全屏紧凑点选条：全班名单按座位序，每生 👍|名字|👎 三个小按钮，选中变色；节约地方 */
+function rdmPickHTML(){
+  const names=hwSortNames(roster());
+  const st=rdStateCount();
+  const chip=(n)=>{
+    const s=rdStateOf(n);
+    return `<span class="rdm-chip ${s}"><span class="c-b up" onclick="rdMark('${n}','good')" title="响亮+2">👍</span><span class="c-nm">${n}</span><span class="c-b dn" onclick="rdMark('${n}','weak')" title="偏小−2">👎</span></span>`;
+  };
+  return names.map(chip).join("");
 }
 /* 座位点选区：照搬座位表 3-3-3 走道 + 讲台前2人；每格仿作业 👍|名字|👎 三段式，选中整格变色。
    搜索命中高亮、未命中淡化；转出学生本就不在座位表，天然不出现。 */
@@ -6413,7 +6529,22 @@ function rdBoardHTML(){
   </div>`;
 }
 function rdOnSearch(v){RD_SEARCH=v;const p=document.getElementById("rdPick");if(p)p.innerHTML=rdPickHTML();const s=document.getElementById("rdSearch");if(s)s.value=v;}
-function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();}
+function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();RD_syncBadge();}
+/* 全屏投屏：打开即铺满展板+控制按钮+紧凑点选；切页/ESC 自动关。 */
+function rdFullOpen(){
+  const m=document.getElementById("rdMask");if(!m)return;
+  rdFillMask();m.classList.add("show");
+  if(typeof SYNC_autoconn==="function"&&!SYNC_anyReady())SYNC_autoconn();  /* 进全屏尝试连同步 */
+  RD_syncBadge();
+}
+function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");}
+function rdFillMask(){
+  const d=document.getElementById("rdmDate");if(d)d.textContent=RD_DATE;
+  const b=document.getElementById("rdmBoard");if(b)b.innerHTML=rdBoardHTML();
+  const p=document.getElementById("rdmPick");if(p)p.innerHTML=rdmPickHTML();
+  const st=rdStateCount(),ps=document.getElementById("rdmPickStat");if(ps)ps.textContent=`响亮${st.good}·偏小${st.weak}`;
+  RD_syncBadge();
+}
 function rdClear(){
   const day=rdDay(),n=day.good.length+day.weak.length;
   if(!n){toast("暂无早读记录");return;}
@@ -6421,14 +6552,19 @@ function rdClear(){
   const all=LS("g8_read",{});delete all[RD_DATE];LSset("g8_read",all);
   const pre="rd:"+RD_DATE+":";
   LSset("g8_pt",LS("g8_pt",[]).filter(e=>!(e.hwId&&e.hwId.indexOf(pre)===0)));
-  refresh();
+  rdRepaint();RD_publish();   /* 清空也同步到大屏 */
 }
 function vReading(){
   const st=rdStateCount();
-  /* 展示板置顶＝投屏画面：点下方座位格 👍/👎 即上墙，无需另点全屏 */
-  let h=`<div class="card"><h3>🖥 上墙展示板 <span style="font-size:12px;font-weight:600;color:var(--mut)">（投屏画面·点下方座位即上墙）</span></h3>
+  /* 展示板置顶＝投屏画面；点座位格 👍/👎 即上墙；手机与大屏走同一口令实时同步 */
+  let h=`<div class="card"><h3>🖥 上墙展示板 <span id="rdSyncBadge" class="rd-sync-badge">📴 未连接·仅本机</span></h3>
     <div id="rdBoard">${rdBoardHTML()}</div>
     <div class="rd-stats"><span style="background:#e8f5e9;color:#2e7d32;border:1.5px solid #a5d6a7">🌟 响亮 <b id="rdGoodN">${st.good}</b> 人</span><span style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80">📢 偏小 <b id="rdWeakN">${st.weak}</b> 人</span></div>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800" onclick="rdFullOpen()">🖥 全屏展示（投屏）</button>
+      <button class="bigbtn" style="background:#fff;color:var(--c1);border-color:var(--c1);flex:0;min-width:110px" onclick="rdSyncNow()">🔄 立即同步</button>
+    </div>
+    <div class="note" style="display:block;margin-top:8px">📱 手机与大屏在「点名」页填<b>同一个看板链接（?t= 口令）</b>即可实时同步：手机点学生、大屏展板秒更新，大屏全屏里也能点。未连接时仅本机可用。点下方座位格 👍/👎 上墙，再点同一按钮撤下、点另一按钮改判。</div>
   </div>`;
   h+=`<div class="card"><h3>👆 点座位上墙</h3>
     <div class="toolbar">
@@ -6436,10 +6572,20 @@ function vReading(){
       <input id="rdSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr" value="${RD_SEARCH.replace(/"/g,'&quot;')}" style="flex:1;min-width:150px" oninput="rdOnSearch(this.value)">
       <button class="bigbtn" style="background:#fff;color:#ef5350;border-color:#fecaca;flex:0;min-width:92px" onclick="rdClear()">🧹 清空本日</button>
     </div>
-    <div class="note" style="display:block;margin-top:8px">座位表布局（左中右三组、走道、讲台前2人）。每格 <b>👍</b>＝读书声响亮、表扬 <b>+2</b>；<b>👎</b>＝声音偏小、提醒 <b>−2</b>，自动计入班级积分。点一下上墙、再点同一按钮撤下、点另一按钮改判。搜索让未命中座位淡化。</div>
+    <div class="note" style="display:block;margin-top:8px">座位表布局（左中右三组、走道、讲台前2人）。每格 <b>👍</b>＝读书声响亮、表扬 <b>+2</b>；<b>👎</b>＝声音偏小、提醒 <b>−2</b>，自动计入班级积分。搜索让未命中座位淡化。</div>
     <div id="rdPick">${rdPickHTML()}</div>
   </div>`;
   return h;
+}
+/* 手动立即同步：重连（若未连）+ 推全量名单 */
+function rdSyncNow(){
+  if(!SYNC_token||!SYNC_anyReady()){
+    if(typeof SYNC_autoconn==="function")SYNC_autoconn();
+    setTimeout(()=>{RD_publish();RD_syncBadge();},400);
+    toast("正在连接同步通道…");
+  }else{
+    toast(RD_publish()?"✅ 已同步到看板/大屏":"⚠ 同步失败");
+  }
 }
 
 /* ---------- 课程表（单元格可编辑 + 学科聚焦高亮，本地保存） ---------- */
