@@ -929,9 +929,12 @@ body.parent .pf-tag.teacher-only{display:none}
   /* 容器型(.card/.panel)不加缩放：手指在卡片上滑动/轻点时整卡缩放会造成抖动感，故仅按钮型元素保留轻缩放 */
   .quick a:active,.bigbtn:active,.chip:active,.lb:active,.we-day:active,.py-card:active{transform:scale(.96)}
   /* 点击反馈走合成层 + 统一短缓动，消除低端机重排抖动；基础规则里的 .quick a 冲突项在此统一 */
-  #tabbar button,.quick a,.bigbtn,.chip,.lb,.we-day,.py-card,.hs-chips button,.hw-chip,.subj-chips .sc{
+  #tabbar button,.quick a,.bigbtn,.chip,.lb,.we-day,.py-card,.hs-chips button,.subj-chips .sc{
     will-change:transform;transition:transform .12s var(--ease),background-color .2s ease
   }
+  /* 作业 chip 数量多（单页可达上百），每个 will-change:transform 都会提升为独立合成层，
+     层爆炸导致上下滑动掉帧闪烁。chip 点击靠 :active 缩放反馈即可，无需常驻合成层；显式关掉。 */
+  .hw-chip,.hw-chip-wrap{will-change:auto}
 }
 /* 底部 tab 选中态：轻微背景（移动/桌面通用增强） */
 #tabbar button.on{background:linear-gradient(135deg,rgba(30,58,138,.08),rgba(109,40,217,.08))}
@@ -952,6 +955,9 @@ body.parent .pf-tag.teacher-only{display:none}
 /* 性能懒渲染：屏外卡片跳过渲染；含 canvas 的卡片排除（其 clientWidth 需真实布局，否则图表绘制尺寸异常）；
    不支持 :has / content-visibility 的旧浏览器会整体忽略此规则，安全退化 */
 .card:not(:has(canvas)){content-visibility:auto;contain-intrinsic-size:auto 300px}
+/* 作业页记录卡高度差异极大（展开后几十上百个 chip），content-visibility 的 300px 占位估算严重失配，
+   滚动进出视口时反复重排 → 上下滑动闪烁。作业页卡片关闭懒渲染，换取稳定滚动高度（不闪优先于懒渲染收益）。 */
+#main[data-view="hw"] .card{content-visibility:visible;contain-intrinsic-size:none}
 
 /* 座位工具栏常驻（≥600px 平板/窄窗/桌面）：吸附在 sticky 顶栏下方，滚到底时不被顶栏盖住，
    否则点「手动调整」会穿透到顶栏里的分组导航，看起来像页面乱跳。手机(<600px)保持原样，用户已认可。
@@ -1379,7 +1385,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="a57d8d16";
+const BUILD="e9eb8294";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1464,13 +1470,19 @@ const PARENT=!!(window.__PARENT__);
    页面内无任何解除入口——锁定了就是锁定了；只有清除浏览器数据或换设备才会重置。教师端不受影响。 */
 const _PB_KEY="g8_pbind";
 function allStudentNames(){return [...new Set(EXAMS().flatMap(e=>(DATA.exams[e]||{}).students||[]).map(s=>s.n))];}
-/* 班级在册名单：座位名单 ∪ 全部考试名单。
+/* 已转出/不参与日常管理的学生（2026-12-21 用户要求陈馨然、李博文不再出现在日常页）。
+   只从 roster()（在册口径）剔除：作业/随机点名/目标生/积分/谈心/违纪/抽背/值日校验全走 roster。
+   成绩页/一生一档仍走 stu()/byN()（按考试名单），故保留这两人的历史成绩可查。
+   ⚠️ 不要改 allStudentNames()（它是成绩历史与家长查询的底稿，剔除会丢成绩）。 */
+const LEFT_STUDENTS=["陈馨然","李博文"];
+function isLeft(n){return LEFT_STUDENTS.indexOf(n)>=0;}
+/* 班级在册名单：座位名单 ∪ 全部考试名单，再剔除已转出学生。
    点名/随机点名/导出/考勤用此口径——座里的转学生（如严格）可能不在当前考试名单，
    原用 stu()（当前场）会漏掉他：点名可点但出勤率不变、导出无此人、随机永不抽中。
    成绩页/档案仍用 stu()（按当前考试口径，不混入仅座位有的人）。 */
 function roster(){
   const seat=seatedSet(), all=allStudentNames();
-  return [...seat, ...all.filter(n=>!seat.has(n))];
+  return [...seat, ...all.filter(n=>!seat.has(n))].filter(n=>!isLeft(n));
 }
 function parentBound(){
   try{const nm=(LS(_PB_KEY,"")||"").trim();if(!nm)return null;
