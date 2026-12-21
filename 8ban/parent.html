@@ -498,15 +498,16 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 #randMask{position:fixed;inset:0;background:linear-gradient(135deg,rgba(30,58,138,.94),rgba(109,40,217,.94));z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff}
 #randMask.show{display:flex;animation:up .25s ease both}
 /* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ----------
-   点选区照搬座位表 3-3-3 走道 + 讲台前2人；每格仿作业 hw-chip-wrap：👍 | 名字 | 👎，选中整格变色。 */
+   点选区照搬座位表 3-3-3 走道 + 讲台前2人；每格上下结构：名字独占整行(完整不裁切)+👍👎一行两按钮，选中整格变色。 */
 .rd-seat-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 6px}
 .rd-seat-grid{display:grid;grid-template-columns:34px repeat(9,minmax(0,1fr));gap:5px;min-width:560px}
-.rd-seat{border:2px solid #dbe2ea;border-radius:9px;background:#fff;min-height:52px;display:flex;align-items:stretch;overflow:hidden;transition:background .15s,border-color .15s}
-.rd-seat .rd-nm{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;color:var(--ink)}
-.rd-seat .rd-mini{flex:0;width:20px;display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
-.rd-seat .rd-mini.up{background:#f1f8f2;border-right:1px solid #e2e8f0}
-.rd-seat .rd-mini.dn{background:#fef2f2;border-left:1px solid #e2e8f0}
-.rd-seat .rd-mini:active{transform:scale(.85)}
+.rd-seat{border:2px solid #dbe2ea;border-radius:9px;background:#fff;min-height:60px;display:flex;flex-direction:column;overflow:hidden;transition:background .15s,border-color .15s}
+.rd-seat .rd-nm{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 1px 0;color:var(--ink);line-height:1.15}
+.rd-seat .rd-btns{display:flex;flex:none;height:20px}
+.rd-seat .rd-mini{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rd-seat .rd-mini.up{background:#f1f8f2;border-top:1px solid #e2e8f0;border-right:.5px solid #e2e8f0}
+.rd-seat .rd-mini.dn{background:#fef2f2;border-top:1px solid #e2e8f0;border-left:.5px solid #e2e8f0}
+.rd-seat .rd-mini:active{transform:scale(.9)}
 .rd-seat.good{background:#e8f5e9;border-color:#43a047}
 .rd-seat.good .rd-nm{color:#2e7d32}
 .rd-seat.good .rd-mini.up{background:#2e7d32;color:#fff}
@@ -514,8 +515,8 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-seat.weak .rd-nm{color:#e65100}
 .rd-seat.weak .rd-mini.dn{background:#c62828;color:#fff}
 .rd-seat.empty-s{border:1.5px dashed #d7dee8;background:#f8fafc;color:#a8b4c4;font-size:11px;align-items:center;justify-content:center}
-.rd-podium{grid-column:span 7;background:#334155;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;border-radius:8px;font-size:13px;min-height:40px}
-.rd-rowlab{display:flex;align-items:center;justify-content:center;background:#4f4f4f;color:#fff;font-weight:700;font-size:10.5px;border-radius:6px;min-height:52px}
+.rd-podium{grid-column:span 7;background:#334155;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;border-radius:8px;font-size:13px;min-height:44px}
+.rd-rowlab{display:flex;align-items:center;justify-content:center;background:#4f4f4f;color:#fff;font-weight:700;font-size:10.5px;border-radius:6px;min-height:60px}
 .rd-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .rd-stats span{font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
 /* 上墙展示板：经常驻页面顶部，即投屏画面，点学生即更新，无需另点全屏 */
@@ -526,7 +527,7 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .rd-col h4{font-size:clamp(17px,3vw,22px);font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .rd-col.good h4{color:#1b5e20}.rd-col.weak h4{color:#e65100}
 .rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-.rd-name{font-size:clamp(20px,4.4vw,30px);font-weight:900;padding:8px 14px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25}
+.rd-name{font-size:clamp(18px,3.2vw,26px);font-weight:900;padding:7px 12px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25}
 .rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
 .rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
 @media(max-width:520px){.rd-board{grid-template-columns:1fr}.rd-name{font-size:26px}}
@@ -544,14 +545,14 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 #rdmBoard>.rd-board{flex:1;width:100%;height:100%;margin-top:0;gap:14px;overflow:hidden}
 #rdmBoard .rd-col{min-height:0;overflow:hidden;padding:18px;display:flex;flex-direction:column;border-radius:20px}
 #rdmBoard .rd-names{overflow:hidden;align-content:flex-start}
-#rdmBoard .rd-col h4{font-size:clamp(20px,3.4vw,38px)}
-#rdmBoard .rd-name{font-size:clamp(26px,5vw,64px);padding:12px 22px}
+#rdmBoard .rd-col h4{font-size:clamp(18px,2.8vw,32px)}
+#rdmBoard .rd-name{font-size:clamp(20px,3.2vw,42px);padding:8px 15px}
 .rdm-pick{flex:none;max-height:30vh;overflow-y:auto;margin-top:10px;padding:10px;background:rgba(255,255,255,.07);border-radius:16px;border:1px solid rgba(255,255,255,.12)}
 .rdm-pick-hd{font-size:13px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-.rdm-minis{display:flex;flex-wrap:wrap;gap:6px}
-.rdm-chip{display:inline-flex;align-items:center;border-radius:10px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(12px,1.5vw,16px);font-weight:800}
-.rdm-chip .c-nm{padding:5px 6px;white-space:nowrap}
-.rdm-chip .c-b{padding:5px 8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rdm-minis{display:flex;flex-wrap:wrap;gap:5px}
+.rdm-chip{display:inline-flex;align-items:center;border-radius:9px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:clamp(11px,1.3vw,14px);font-weight:800}
+.rdm-chip .c-nm{padding:4px 6px;white-space:nowrap}
+.rdm-chip .c-b{padding:4px 7px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .rdm-chip .c-b.up{background:rgba(34,197,94,.16);color:#86efac}
 .rdm-chip .c-b.dn{background:rgba(239,68,68,.16);color:#fca5a5}
 .rdm-chip.good{background:rgba(34,197,94,.35);border-color:#4ade80}
@@ -1478,7 +1479,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="42bdb97b";
+const BUILD="f6af2ce0";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -2114,6 +2115,8 @@ function boot(){
   restoreReloadDraft();  /* SW 更新导致 controllerchange 自动 reload 后，恢复 reload 前未保存的输入草稿 */
   /* 同步：本机若已存链接且自动同步未关，开机即在后台自动重连（只需手动连接一次） */
   if(LS("g8_sync_auto","1")!=="0" && LS("g8_sync_url",""))setTimeout(SYNC_autoconn,120);
+  /* 早读之星实时同步：固定班级 topic 自动连接（无需口令），手机/电脑打开即连，retain 推最新名单。家长版不连。 */
+  if(!PARENT && typeof RD_mqttConnect==="function")setTimeout(RD_mqttConnect,200);
   renderSyncBar();   /* 同步状态胶囊（同步时间显示在顶部标题栏） */
   /* 云端后台：启动拉取 + 多端同步（不可达自动回退本地，不影响首屏） */
   if(cloudBase()){
@@ -4870,7 +4873,7 @@ const SYNC_BROKERS=[{name:"hivemq",url:"wss://broker.hivemq.com:8884/mqtt"},{nam
 function SYNC_u(s){return Array.from(new TextEncoder().encode(s));}
 function SYNC_v(n){var r=[];do{var b=n&127;n>>=7;if(n)b|=128;r.push(b);}while(n);return r;}
 function SYNC_C(){var p=SYNC_u("MQTT"),c=SYNC_u("mb"+Date.now()+Math.random().toString(36).slice(2,6));var h=[0,4].concat(p,[4,2,0,60]);var d=[(c.length>>8)&255,c.length&255].concat(c);return new Uint8Array([16].concat(SYNC_v(h.length+d.length),h,d));}
-function SYNC_S(){var subs=[SYNC_token,SYNC_token+"_scr",SYNC_token+"_rd"];var body=[0,1];subs.forEach(function(t){var a=SYNC_u(t);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);body=body.concat(pl);});return new Uint8Array([130].concat(SYNC_v(body.length),body));}
+function SYNC_S(){var subs=[SYNC_token,SYNC_token+"_scr"];var body=[0,1];subs.forEach(function(t){var a=SYNC_u(t);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);body=body.concat(pl);});return new Uint8Array([130].concat(SYNC_v(body.length),body));}
 function SYNC_P(obj,retain,topic){var a=SYNC_u(topic||SYNC_token);var tf=[(a.length>>8)&255,a.length&255].concat(a);var pb=SYNC_u(JSON.stringify(obj));var body=tf.concat(pb);var fh=0x30|(retain?1:0);return new Uint8Array([fh].concat(SYNC_v(body.length),body));}
 function SYNC_decode(arr){try{return new TextDecoder("utf-8",{fatal:false}).decode(arr);}catch(e){return "";}}
 function SYNC_parsePublish(buf){var off=1,mult=1,len=0,b;do{b=buf[off++];len+=(b&127)*mult;mult*=128;}while(b&128);var tlen=(buf[off]<<8)|buf[off+1];off+=2;var topic=SYNC_decode(buf.slice(off,off+tlen));off+=tlen;if(((buf[0]>>1)&3)>0)off+=2;var payload=SYNC_decode(buf.slice(off));return{topic:topic,payload:payload};}
@@ -4889,9 +4892,7 @@ function SYNC_openConn(cn){if(!SYNC_token)return;try{var ws=new WebSocket(cn.cfg
   ws.onmessage=function(ev){var buf=new Uint8Array(ev.data);var type=buf[0]>>4;
     if(type===2){ws.send(SYNC_S());cn.ready=true;SYNC_refreshStatus();
       if(SYNC_publishOnReady){SYNC_publishOnReady=false;SYNC_publish(SYNC_rollPayload());toast("✅ 已同步到看板");}}
-    else if(type===3){try{var p=SYNC_parsePublish(buf);/* 早读专用 topic：只更新大屏展板，不写点名看板数据 */
-      if(typeof RD_onSyncMsg==="function"&&p.topic===SYNC_token+"_rd"){var ro={};try{ro=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(ro);}
-      else if(p.topic===SYNC_token||p.topic===SYNC_token+"_scr"){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}SYNC_onData(o);}}catch(e){}}};
+    else if(type===3){try{var p=SYNC_parsePublish(buf);var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}if(p.topic===SYNC_token||p.topic===SYNC_token+"_scr")SYNC_onData(o);}catch(e){}}};
   ws.onclose=function(){cn.ready=false;SYNC_refreshStatus();SYNC_scheduleReconnect(cn);};
   ws.onerror=function(){cn.ready=false;SYNC_refreshStatus();try{ws.close();}catch(e){}};
 }catch(err){cn.ready=false;SYNC_refreshStatus();SYNC_scheduleReconnect(cn);}}
@@ -6418,16 +6419,35 @@ let RD_DATE=todayStr();
 let RD_SEARCH="";
 let RD_SENDER="rd"+Date.now()+Math.floor(Math.random()*1e6);  /* 本端标识，防自己发的消息回环 */
 let RD_LAST_SYNC=0;                                            /* 最近一次远端同步时间戳 */
-/* 早读 topic：复用现有看板口令（g8_sync_url 的 ?t=），独立子 topic 不污染点名数据 */
-function RD_topic(){return SYNC_token?SYNC_token+"_rd":"";}
-/* 发布全量当天名单（retain），供大屏/手机秒同步。仅在已连接时发。 */
+/* 早读专用固定 topic（不依赖口令）：手机/电脑打开工作台即自动连同一公共通道，点完秒同步。
+   ⚠️ 班级隔离：topic 名含 g16，8班由 apply_class_tokens 自动换成 g8，两班互不串。 */
+const RD_MQTT_TOPIC="g8_workbench_read_v1";
+let RD_conns=[], RD_pubOnReady=false;
+function RD_subPacket(){var a=SYNC_u(RD_MQTT_TOPIC);var pl=[(a.length>>8)&255,a.length&255].concat(a);pl.push(0);var body=[0,1].concat(pl);return new Uint8Array([130].concat(SYNC_v(body.length),body));}
+function RD_anyReady(){for(var i=0;i<RD_conns.length;i++){if(RD_conns[i].ready)return true;}return false;}
+function RD_openConn(cn){
+  try{
+    var ws=new WebSocket(cn.cfg.url,["mqtt"]);cn.ws=ws;ws.binaryType="arraybuffer";
+    ws.onopen=function(){ws.send(SYNC_C());};  /* CONNECT（clientId 随机，避免多端互踢） */
+    ws.onmessage=function(ev){
+      var buf=new Uint8Array(ev.data),t=buf[0]>>4;
+      if(t===2){ws.send(RD_subPacket());cn.ready=true;RD_syncBadge();if(RD_pubOnReady){RD_pubOnReady=false;RD_publish();}}
+      else if(t===3){try{var p=SYNC_parsePublish(buf);if(p.topic===RD_MQTT_TOPIC){var o={};try{o=JSON.parse(p.payload)||{};}catch(e){}RD_onSyncMsg(o);}}catch(e){}}
+    };
+    ws.onclose=function(){cn.ready=false;RD_syncBadge();if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);};
+    ws.onerror=function(){try{ws.close();}catch(e){}};
+  }catch(e){if(cn.timer)clearTimeout(cn.timer);cn.timer=setTimeout(()=>RD_openConn(cn),3000);}
+}
+function RD_mqttConnect(){if(RD_conns.length)return;SYNC_BROKERS.forEach(b=>{var cn={cfg:b,ws:null,ready:false,timer:null};RD_conns.push(cn);RD_openConn(cn);});}
+/* 发布全量当天名单（retain）：手机点完，已连同一 topic 的大屏秒收到；后打开的大屏也能收到最新状态 */
 function RD_publish(){
-  if(!SYNC_token||!SYNC_anyReady()){RD_syncBadge();return false;}
+  if(!RD_anyReady()){RD_pubOnReady=true;RD_mqttConnect();RD_syncBadge();return false;}
   const day=rdDay();
   const payload={app:"rd",v:1,sender:RD_SENDER,date:RD_DATE,good:day.good.map(x=>x.n),weak:day.weak.map(x=>x.n),ts:Date.now()};
-  const ok=SYNC_publish(payload,RD_topic());
-  RD_syncBadge(ok?"已同步":"同步失败");
-  return ok;
+  const pkt=SYNC_P(payload,true,RD_MQTT_TOPIC);let n=0;
+  RD_conns.forEach(cn=>{if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);n++;}catch(e){}}});
+  RD_syncBadge(n?"已同步":"同步失败");
+  return n>0;
 }
 /* 收到早读 topic 消息：只覆盖当天展示数据 + 刷新展板/点选高亮，不写积分、不再广播（防回环）。 */
 function RD_onSyncMsg(o){
@@ -6447,7 +6467,7 @@ function RD_onSyncMsg(o){
 }
 /* 同步状态角标：早读页顶栏 + 全屏层顶栏 */
 function RD_syncBadge(txt){
-  const conn=!!(SYNC_token&&SYNC_anyReady());
+  const conn=typeof RD_anyReady==="function"?RD_anyReady():false;
   const label=txt||(conn?(RD_LAST_SYNC?"已同步·实时":"已连接·实时同步"):"未连接·仅本机");
   const cls=conn?"ok":"";
   [document.getElementById("rdSyncBadge"),document.getElementById("rdmSync")].forEach(el=>{
@@ -6505,7 +6525,7 @@ function rdPickHTML(){
     const state=rdStateOf(n), match=!q||hwNameMatch(n,q);
     const up=`<span class="rd-mini up" onclick="rdMark('${n}','good')" title="读书声音响亮·表扬+2">👍</span>`;
     const dn=`<span class="rd-mini dn" onclick="rdMark('${n}','weak')" title="读书声音偏小·提醒−2">👎</span>`;
-    return `<div class="rd-seat ${state}" style="${match?'':'opacity:.28'}">${up}<span class="rd-nm">${n}</span>${dn}</div>`;
+    return `<div class="rd-seat ${state}" style="${match?'':'opacity:.28'}"><span class="rd-nm">${n}</span><span class="rd-btns">${up}${dn}</span></div>`;
   };
   const rowBlock=(r)=>{
     const cells=r.slice(1).map((n,i)=>`<div style="${i===3||i===6?'border-left:3px solid #334155;padding-left:2px':''}">${cell(n)}</div>`);
@@ -6535,7 +6555,7 @@ function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();RD_syncBadge();}
 function rdFullOpen(){
   const m=document.getElementById("rdMask");if(!m)return;
   rdFillMask();m.classList.add("show");
-  if(typeof SYNC_autoconn==="function"&&!SYNC_anyReady())SYNC_autoconn();  /* 进全屏尝试连同步 */
+  RD_mqttConnect();  /* 进全屏确保通道已连；retain 会把大屏最新名单推来，不用本机覆盖 */
   RD_syncBadge();
 }
 function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");}
@@ -6565,7 +6585,7 @@ function vReading(){
       <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800" onclick="rdFullOpen()">🖥 全屏展示（投屏）</button>
       <button class="bigbtn" style="background:#fff;color:var(--c1);border-color:var(--c1);flex:0;min-width:110px" onclick="rdSyncNow()">🔄 立即同步</button>
     </div>
-    <div class="note" style="display:block;margin-top:8px">📱 手机与大屏在「点名」页填<b>同一个看板链接（?t= 口令）</b>即可实时同步：手机点学生、大屏展板秒更新，大屏全屏里也能点。未连接时仅本机可用。点下方座位格 👍/👎 上墙，再点同一按钮撤下、点另一按钮改判。</div>
+    <div class="note" style="display:block;margin-top:8px">📱 手机与大屏<b>无需任何设置，打开本页面即自动同步</b>：手机点学生、大屏展板秒更新，大屏全屏里也能点（两端需联网，同一个班）。点下方座位格 👍/👎 上墙，再点同一按钮撤下、点另一按钮改判。</div>
   </div>`;
   h+=`<div class="card"><h3>👆 点座位上墙</h3>
     <div class="toolbar">
@@ -6578,14 +6598,14 @@ function vReading(){
   </div>`;
   return h;
 }
-/* 手动立即同步：重连（若未连）+ 推全量名单 */
+/* 手动立即同步：确保通道已连 + 推全量名单（本机为准， push 到所有端） */
 function rdSyncNow(){
-  if(!SYNC_token||!SYNC_anyReady()){
-    if(typeof SYNC_autoconn==="function")SYNC_autoconn();
-    setTimeout(()=>{RD_publish();RD_syncBadge();},400);
+  if(!RD_anyReady()){
+    RD_mqttConnect();
+    setTimeout(()=>{toast(RD_publish()?"✅ 已同步到大屏/手机":"⚠ 同步失败，检查网络");},500);
     toast("正在连接同步通道…");
   }else{
-    toast(RD_publish()?"✅ 已同步到看板/大屏":"⚠ 同步失败");
+    toast(RD_publish()?"✅ 已同步到大屏/手机":"⚠ 同步失败");
   }
 }
 
