@@ -497,44 +497,39 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 /* 随机点名 弹层 */
 #randMask{position:fixed;inset:0;background:linear-gradient(135deg,rgba(30,58,138,.94),rgba(109,40,217,.94));z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff}
 #randMask.show{display:flex;animation:up .25s ease both}
-/* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ---------- */
-.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px;margin-top:10px}
-.rd-pill{border:2px solid #dbe2ea;border-radius:12px;background:#fff;padding:9px 6px;text-align:center;transition:background .15s,border-color .15s}
-.rd-pill .nm{font-size:15px;font-weight:800;display:block;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rd-pill .btns{display:flex;gap:5px;justify-content:center}
-.rd-pill button{flex:1;min-width:0;font-size:12px;font-weight:800;padding:5px 2px;border-radius:8px;border:1.5px solid #e2e8f0;background:#fff;cursor:pointer;white-space:nowrap}
-.rd-pill button.up{color:#2e7d32;border-color:#a5d6a7}
-.rd-pill button.dn{color:#c62828;border-color:#ef9a9a}
-.rd-pill.good{background:#e8f5e9;border-color:#43a047}
-.rd-pill.good .nm{color:#2e7d32}
-.rd-pill.weak{background:#fff3e0;border-color:#fb8c00}
-.rd-pill.weak .nm{color:#e65100}
-.rd-pill.good button.up{background:#2e7d32;color:#fff;border-color:#2e7d32}
-.rd-pill.weak button.dn{background:#c62828;color:#fff;border-color:#c62828}
+/* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ----------
+   点选区照搬座位表 3-3-3 走道 + 讲台前2人；每格仿作业 hw-chip-wrap：👍 | 名字 | 👎，选中整格变色。 */
+.rd-seat-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 6px}
+.rd-seat-grid{display:grid;grid-template-columns:34px repeat(9,minmax(0,1fr));gap:5px;min-width:560px}
+.rd-seat{border:2px solid #dbe2ea;border-radius:9px;background:#fff;min-height:52px;display:flex;align-items:stretch;overflow:hidden;transition:background .15s,border-color .15s}
+.rd-seat .rd-nm{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;color:var(--ink)}
+.rd-seat .rd-mini{flex:0;width:20px;display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.rd-seat .rd-mini.up{background:#f1f8f2;border-right:1px solid #e2e8f0}
+.rd-seat .rd-mini.dn{background:#fef2f2;border-left:1px solid #e2e8f0}
+.rd-seat .rd-mini:active{transform:scale(.85)}
+.rd-seat.good{background:#e8f5e9;border-color:#43a047}
+.rd-seat.good .rd-nm{color:#2e7d32}
+.rd-seat.good .rd-mini.up{background:#2e7d32;color:#fff}
+.rd-seat.weak{background:#fff3e0;border-color:#fb8c00}
+.rd-seat.weak .rd-nm{color:#e65100}
+.rd-seat.weak .rd-mini.dn{background:#c62828;color:#fff}
+.rd-seat.empty-s{border:1.5px dashed #d7dee8;background:#f8fafc;color:#a8b4c4;font-size:11px;align-items:center;justify-content:center}
+.rd-podium{grid-column:span 7;background:#334155;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;border-radius:8px;font-size:13px;min-height:40px}
+.rd-rowlab{display:flex;align-items:center;justify-content:center;background:#4f4f4f;color:#fff;font-weight:700;font-size:10.5px;border-radius:6px;min-height:52px}
 .rd-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .rd-stats span{font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
+/* 上墙展示板：经常驻页面顶部，即投屏画面，点学生即更新，无需另点全屏 */
 .rd-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-.rd-col{border-radius:16px;padding:14px;min-height:160px}
+.rd-col{border-radius:16px;padding:14px;min-height:180px}
 .rd-col.good{background:linear-gradient(160deg,#e8f5e9,#c8e6c9);border:2px solid #43a047}
 .rd-col.weak{background:linear-gradient(160deg,#fff3e0,#ffe0b2);border:2px solid #fb8c00}
-.rd-col h4{font-size:16px;font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.rd-col h4{font-size:clamp(17px,3vw,22px);font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .rd-col.good h4{color:#1b5e20}.rd-col.weak h4{color:#e65100}
 .rd-names{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
 .rd-name{font-size:clamp(20px,4.4vw,30px);font-weight:900;padding:8px 14px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;line-height:1.25}
 .rd-col.good .rd-name{color:#1b5e20;border:2px solid #66bb6a}
 .rd-col.weak .rd-name{color:#bf360c;border:2px solid #ffa726}
 @media(max-width:520px){.rd-board{grid-template-columns:1fr}.rd-name{font-size:26px}}
-/* 全屏展示遮罩（投屏专用，独立节点不受 main 重建影响） */
-#rdMask{position:fixed;inset:0;background:linear-gradient(135deg,#0b1e4d 0%,#2b1055 100%);z-index:210;display:none;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 20px;color:#fff}
-#rdMask.show{display:flex}
-#rdMask .rdm-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-#rdMask .rdm-ttl{font-size:clamp(22px,4.5vw,44px);font-weight:900;letter-spacing:2px}
-#rdMask .rdm-x{font-size:26px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:50%;width:48px;height:48px;cursor:pointer;flex:none;line-height:44px;text-align:center}
-#rdMask .rd-board{flex:1;gap:16px;margin-top:0}
-#rdMask .rd-col{padding:20px;border-radius:20px;min-height:0;display:flex;flex-direction:column}
-#rdMask .rd-col h4{font-size:clamp(20px,3.6vw,34px)}
-#rdMask .rd-name{font-size:clamp(26px,5vw,58px);padding:12px 22px}
-@media(max-width:520px){#rdMask .rd-board{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#rdMask .rd-name{font-size:clamp(24px,7vw,40px)}}
 #randName{font-size:62px;font-weight:900;letter-spacing:4px;text-shadow:0 6px 26px rgba(0,0,0,.4);line-height:1.1}
 #randName.pop{animation:pop .42s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.16)}100%{transform:scale(1);opacity:1}}
@@ -1271,12 +1266,6 @@ tr.rowc:active{background:#eef2ff}
 <!-- 随机点名 抽取弹层 -->
 <div id="randMask"><span id="randClose" onclick="randClose()">✕</span><div id="randName">准备</div><div id="randSub">点击下方按钮开始随机点名</div></div>
 
-<!-- 早读之星 全屏展示遮层（投屏用） -->
-<div id="rdMask">
-  <div class="rdm-hd"><div class="rdm-ttl">📣 早读之星 · <span id="rdmDate"></span></div><span class="rdm-x" onclick="rdFullClose()">✕</span></div>
-  <div id="rdMaskBoard"></div>
-</div>
-
 <!-- 成绩单科详情 弹层 -->
 <div id="scDetailMask" class="sd-mask" onclick="if(event.target===this)scDetailClose()">
   <div class="sd-card">
@@ -1433,7 +1422,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="92a96433";
+const BUILD="1d667e36";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -2093,7 +2082,6 @@ function boot(){
   function closeModals(){
     ["ttModal","impModal","shareLinkMask","scDetailMask"].forEach(id=>{const e=document.getElementById(id);if(e)e.classList.remove("show");});
     const rm=document.getElementById("randMask"); if(rm&&rm.classList.contains("show")&&typeof randClose==="function")randClose();
-    const rd=document.getElementById("rdMask"); if(rd&&rd.classList.contains("show")&&typeof rdFullClose==="function")rdFullClose();
     const nm=document.getElementById("newsModal"); if(nm&&nm.classList.contains("show")&&typeof closeNewsModal==="function")closeNewsModal();
   }
   window.addEventListener("keydown",e=>{
@@ -2638,7 +2626,6 @@ function decoH3(){
 
 function go(t){
   closeHistory();  /* 切页即关历史弹层，避免座位/课表预览串页 */
-  if(t!=="rd"&&typeof rdFullClose==="function")rdFullClose();  /* 离开早读页即关全屏展示遮层 */
   if(ZX_TIMER){clearInterval(ZX_TIMER);ZX_TIMER=null;}  /* 离开作息页即停定时器 */
   if(TT_TIMER){clearInterval(TT_TIMER);TT_TIMER=null;}  /* 离开课表页即停定时器 */
   if(PARENT&&t!=="pf"){t="pf";toast("家长版仅支持查询孩子成绩");}  /* 家长版锁定：只能查一生一档 */
@@ -6362,7 +6349,8 @@ function randClose(){const mask=document.getElementById("randMask");clearInterva
 /* ---------- 早读之星：读书声音响亮(表扬+2)/偏小(提醒−2)，名字上墙大屏展示 ----------
    数据：g16_read = { [date]: { good:[{n,t}], weak:[{n,t}] } }，按天存、当天每生仅一状态。
    积分：每条早读流水 hwId="rd:<date>:<name>"，切换状态先撤旧流水再记新流水，净值始终正确。
-   名单口径走 roster()（已排除转出学生）；点选区固定座位序，支持拼音检索。 */
+   点选区照搬座位表 3-3-3 走道 + 讲台前2人（seatData），每格 👍|名字|👎 仿作业按钮；搜索高亮。
+   展示板常驻页面顶部即投屏画面，点座位即上墙（无全屏步骤）。转出学生本就不在座位表，天然不出现。 */
 let RD_DATE=todayStr();
 let RD_SEARCH="";
 function rdDay(d){const all=LS("g16_read",{});const day=all[d||RD_DATE]||{good:[],weak:[]};day.good=day.good||[];day.weak=day.weak||[];return day;}
@@ -6383,35 +6371,43 @@ function rdMark(name,kind){
   LSset("g16_pt",PT);
   rdRepaint();
 }
-/* 局部重绘：点选区 + 展示板 + 统计 + 全屏遮层（若开着），不重建整页，消除抖动 */
+/* 局部重绘：座位点选区 + 展示板 + 统计，不重建整页，消除抖动 */
 function rdRepaint(){
   const pick=document.getElementById("rdPick");if(pick)pick.innerHTML=rdPickHTML();
   const board=document.getElementById("rdBoard");if(board)board.innerHTML=rdBoardHTML();
   const st=rdStateCount();
   const g=document.getElementById("rdGoodN"),w=document.getElementById("rdWeakN");
   if(g)g.textContent=st.good;if(w)w.textContent=st.weak;
-  const mask=document.getElementById("rdMask");
-  if(mask&&mask.classList.contains("show"))rdFillMask();
   renderTabBadges();
 }
-/* 点选名单：座位序 + 拼音检索；每生两张大按钮 🔊响亮 / 🔉偏小，已选高亮 */
+/* 座位点选区：照搬座位表 3-3-3 走道 + 讲台前2人；每格仿作业 👍|名字|👎 三段式，选中整格变色。
+   搜索命中高亮、未命中淡化；转出学生本就不在座位表，天然不出现。 */
 function rdPickHTML(){
-  const names=hwSortNames(roster()).filter(n=>hwNameMatch(n,RD_SEARCH));
-  if(!names.length)return `<div class="empty">无匹配学生</div>`;
-  return `<div class="rd-grid">${names.map(n=>{
-    const st=rdStateOf(n);
-    return `<div class="rd-pill ${st}"><span class="nm">${n}</span><div class="btns">
-      <button class="up" onclick="rdMark('${n}','good')" title="声音响亮·表扬+2">🔊 响亮</button>
-      <button class="dn" onclick="rdMark('${n}','weak')" title="声音偏小·提醒−2">🔉 偏小</button></div></div>`;
-  }).join("")}</div>`;
+  const st=seatData(), q=RD_SEARCH.trim();
+  const cell=(n)=>{
+    if(!n||n==="空座")return `<div class="rd-seat empty-s">空座</div>`;
+    const state=rdStateOf(n), match=!q||hwNameMatch(n,q);
+    const up=`<span class="rd-mini up" onclick="rdMark('${n}','good')" title="读书声音响亮·表扬+2">👍</span>`;
+    const dn=`<span class="rd-mini dn" onclick="rdMark('${n}','weak')" title="读书声音偏小·提醒−2">👎</span>`;
+    return `<div class="rd-seat ${state}" style="${match?'':'opacity:.28'}">${up}<span class="rd-nm">${n}</span>${dn}</div>`;
+  };
+  const rowBlock=(r)=>{
+    const cells=r.slice(1).map((n,i)=>`<div style="${i===3||i===6?'border-left:3px solid #334155;padding-left:2px':''}">${cell(n)}</div>`);
+    return `<div class="rd-rowlab">${r[0]}</div>`+cells.join("");
+  };
+  const podium=`<div class="rd-rowlab" style="background:transparent;border:none"></div>${cell(st.front[0])}<div class="rd-podium">讲 台</div>${cell(st.front[1])}`;
+  let h=`<div class="rd-seat-scroll"><div class="rd-seat-grid">`;
+  (st.rows||[]).forEach(r=>{h+=rowBlock(r);});
+  h+=podium+`</div></div>`;
+  if(q){const hit=roster().filter(n=>hwNameMatch(n,q)).length;h+=`<div class="hw-search-hint">搜索「${q}」命中 ${hit} 人（座位表淡化为未命中）</div>`;}
+  return h;
 }
-/* 展示板：左右两栏，直接写名字（不加评价词），新点的排前；点击名字可撤下 */
+/* 上墙展示板：左右两栏，直接写名字（不加评价词），新点的排前；点击名字可撤下。常驻页面顶部即投屏画面。 */
 function rdBoardHTML(){
   const day=rdDay();
-  const cell=a=>`<span class="rd-name" onclick="rdMark('${a.n}','${'good'}')" title="点击撤下">${a.n}</span>`;
-  const cellW=a=>`<span class="rd-name" onclick="rdMark('${a.n}','weak')" title="点击撤下">${a.n}</span>`;
-  const good=day.good.slice().reverse().map(cell).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
-  const weak=day.weak.slice().reverse().map(cellW).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
+  const cell=(a,k)=>`<span class="rd-name" onclick="rdMark('${a.n}','${k}')" title="点击撤下">${a.n}</span>`;
+  const good=day.good.slice().reverse().map(a=>cell(a,'good')).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
+  const weak=day.weak.slice().reverse().map(a=>cell(a,'weak')).join("")||`<span style="font-size:15px;opacity:.55;font-weight:700">（暂无）</span>`;
   return `<div class="rd-board">
     <div class="rd-col good"><h4>🌟 读书声响亮 <span style="margin-left:auto;font-size:.72em">${day.good.length}人</span></h4><div class="rd-names">${good}</div></div>
     <div class="rd-col weak"><h4>📢 读书声音偏小 <span style="margin-left:auto;font-size:.72em">${day.weak.length}人</span></h4><div class="rd-names">${weak}</div></div>
@@ -6419,12 +6415,6 @@ function rdBoardHTML(){
 }
 function rdOnSearch(v){RD_SEARCH=v;const p=document.getElementById("rdPick");if(p)p.innerHTML=rdPickHTML();const s=document.getElementById("rdSearch");if(s)s.value=v;}
 function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();}
-function rdFullOpen(){const m=document.getElementById("rdMask");if(!m)return;rdFillMask();m.classList.add("show");}
-function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");}
-function rdFillMask(){
-  const d=document.getElementById("rdmDate");if(d)d.textContent=RD_DATE;
-  const b=document.getElementById("rdMaskBoard");if(b)b.innerHTML=rdBoardHTML();
-}
 function rdClear(){
   const day=rdDay(),n=day.good.length+day.weak.length;
   if(!n){toast("暂无早读记录");return;}
@@ -6436,20 +6426,20 @@ function rdClear(){
 }
 function vReading(){
   const st=rdStateCount();
-  let h=`<div class="card"><h3>📣 早读之星 · 声音上墙</h3>
+  /* 展示板置顶＝投屏画面：点下方座位格 👍/👎 即上墙，无需另点全屏 */
+  let h=`<div class="card"><h3>🖥 上墙展示板 <span style="font-size:12px;font-weight:600;color:var(--mut)">（投屏画面·点下方座位即上墙）</span></h3>
+    <div id="rdBoard">${rdBoardHTML()}</div>
+    <div class="rd-stats"><span style="background:#e8f5e9;color:#2e7d32;border:1.5px solid #a5d6a7">🌟 响亮 <b id="rdGoodN">${st.good}</b> 人</span><span style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80">📢 偏小 <b id="rdWeakN">${st.weak}</b> 人</span></div>
+  </div>`;
+  h+=`<div class="card"><h3>👆 点座位上墙</h3>
     <div class="toolbar">
       <input class="sel" id="rdDate" type="date" value="${RD_DATE}" onchange="rdSetDate(this.value)" style="max-width:150px">
-      <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800" onclick="rdFullOpen()">🖥 全屏展示</button>
-      <button class="bigbtn" style="background:#fff;color:#ef5350;border-color:#fecaca;flex:0;min-width:96px" onclick="rdClear()">🧹 清空本日</button>
+      <input id="rdSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr" value="${RD_SEARCH.replace(/"/g,'&quot;')}" style="flex:1;min-width:150px" oninput="rdOnSearch(this.value)">
+      <button class="bigbtn" style="background:#fff;color:#ef5350;border-color:#fecaca;flex:0;min-width:92px" onclick="rdClear()">🧹 清空本日</button>
     </div>
-    <div class="rd-stats"><span style="background:#e8f5e9;color:#2e7d32;border:1.5px solid #a5d6a7">🌟 响亮 <b id="rdGoodN">${st.good}</b> 人</span><span style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80">📢 偏小 <b id="rdWeakN">${st.weak}</b> 人</span></div>
-    <div class="note" style="display:block;margin-top:8px">点名字下按钮：🔊 响亮＝表扬 +2 分，🔉 偏小＝提醒 −2 分，自动计入班级积分（再点同一按钮撤下、改点另一按钮改分）。「全屏展示」投到大屏幕，名字直接上墙。</div>
-  </div>`;
-  h+=`<div class="card"><h3>👆 点击学生</h3>
-    <input id="rdSearch" class="sel" type="search" placeholder="🔍 搜姓名/拼音/首字母，如 ybr" value="${RD_SEARCH.replace(/"/g,'&quot;')}" style="width:100%" oninput="rdOnSearch(this.value)">
+    <div class="note" style="display:block;margin-top:8px">座位表布局（左中右三组、走道、讲台前2人）。每格 <b>👍</b>＝读书声响亮、表扬 <b>+2</b>；<b>👎</b>＝声音偏小、提醒 <b>−2</b>，自动计入班级积分。点一下上墙、再点同一按钮撤下、点另一按钮改判。搜索让未命中座位淡化。</div>
     <div id="rdPick">${rdPickHTML()}</div>
   </div>`;
-  h+=`<div class="card"><h3>🖥 展示板（投屏画面）</h3><div id="rdBoard">${rdBoardHTML()}</div></div>`;
   return h;
 }
 
