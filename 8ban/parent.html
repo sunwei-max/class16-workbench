@@ -581,11 +581,15 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
   .rdm-pick{max-height:24vh}
   .rdm-minis{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px}
   .rdm-chip .c-b{padding:4px 4px}
-  .rdm-bar .rdm-ttl{font-size:clamp(15px,4.2vw,20px)}
-  .rdm-bar .rdm-sync{font-size:10px;padding:4px 7px}
+  .rdm-bar{flex-wrap:wrap;gap:5px;row-gap:6px}
+  .rdm-bar .rdm-ttl{flex:1 1 100%;font-size:clamp(15px,4.2vw,20px)}
+  .rdm-bar .rdm-sync{font-size:10px;padding:4px 7px;margin-right:auto}
   .rdm-bar .rdm-btn{padding:6px 10px;font-size:12px}
-  .rdm-bar{gap:5px}
 }
+#rdmDate{font-variant-numeric:tabular-nums}
+#rdmDate.urgent{color:#fca5a5}
+#rdmDate.done{color:#94a3b8;font-weight:700}
+#rdmDate.pre{color:#93c5fd}
 #randName{font-size:62px;font-weight:900;letter-spacing:4px;text-shadow:0 6px 26px rgba(0,0,0,.4);line-height:1.1}
 #randName.pop{animation:pop .42s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.16)}100%{transform:scale(1);opacity:1}}
@@ -1513,7 +1517,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="f0491451";
+const BUILD="b151f21c";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -6815,17 +6819,38 @@ function rdBoardHTML(){
 }
 function rdOnSearch(v){RD_SEARCH=v;const p=document.getElementById("rdPick");if(p)p.innerHTML=rdPickHTML();const s=document.getElementById("rdSearch");if(s)s.value=v;}
 function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();RD_syncBadge();}
+/* 顶栏日期改为早读倒计时：按作息 TT_TIMES 早读 06:40~07:50（早1开始→早2结束）。
+   早读前=距早读开始，早读中=距下课（剩≤60秒标红），结束后=早读已结束；只改 #rdmDate 文本不重建页面 */
+let RD_CD_T=null;
+function rdCDText(now){
+  const d=now||new Date();
+  const sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+  const s=TT_TIMES["早1"][0]*60,e=TT_TIMES["早2"][1]*60;
+  const p2=v=>String(v).padStart(2,"0");
+  const fmt=x=>{const h=Math.floor(x/3600),m=Math.floor(x%3600/60),ss=x%60;return (h?p2(h)+":":"")+p2(m)+":"+p2(ss);};
+  if(sec<s)return{t:"距早读 "+fmt(s-sec),cls:"pre"};
+  if(sec<e)return{t:"距下课 "+fmt(e-sec),cls:(e-sec)<=60?"urgent":""};
+  return{t:"早读已结束",cls:"done"};
+}
+function rdCountdown(){
+  const d=document.getElementById("rdmDate");if(!d)return;
+  const o=rdCDText();if(d.textContent!==o.t)d.textContent=o.t;
+  d.className=o.cls;d.title="早读课 06:40–07:50";
+}
+function rdCDStart(){rdCountdown();if(RD_CD_T)clearInterval(RD_CD_T);RD_CD_T=setInterval(()=>{if(!document.hidden)rdCountdown();},500);}
+function rdCDStop(){if(RD_CD_T){clearInterval(RD_CD_T);RD_CD_T=null;}}
 /* 全屏投屏：打开即铺满展板+控制按钮+紧凑点选；切页/ESC 自动关。 */
 function rdFullOpen(){
   const m=document.getElementById("rdMask");if(!m)return;
   rdFillMask();m.classList.add("show");
   rdFitPickCols();   /* 显示后才有宽度：按实际宽度把底部姓名排成等宽满行网格，不出滚动条 */
+  rdCDStart();       /* 顶栏倒计时每秒刷新（只改文字） */
   RD_mqttConnect();  /* 进全屏确保通道已连；retain 会把大屏最新名单推来，不用本机覆盖 */
   RD_syncBadge();
 }
-function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");}
+function rdFullClose(){const m=document.getElementById("rdMask");if(m)m.classList.remove("show");rdCDStop();}
 function rdFillMask(){
-  const d=document.getElementById("rdmDate");if(d)d.textContent=RD_DATE;
+  rdCountdown();
   const b=document.getElementById("rdmBoard");if(b)b.innerHTML=rdBoardHTML();
   const p=document.getElementById("rdmPick");if(p)p.innerHTML=rdmPickHTML();
   rdFitPickCols();
