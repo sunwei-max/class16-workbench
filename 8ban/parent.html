@@ -1517,7 +1517,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="b151f21c";
+const BUILD="21cdad0f";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -2171,17 +2171,21 @@ function boot(){
   /* 云端后台：启动拉取 + 多端同步（不可达自动回退本地，不影响首屏） */
   if(cloudBase()){
     setTimeout(cloudPull,300);
-    setInterval(cloudPull,60000);
-    document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ cloudPull(); if(_queue.length)flushQueue(); } });
+    setInterval(()=>{if(!document.hidden)cloudPull();},60000);
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ cloudPull(); if(_queue.length)flushQueue(); SYNC_autoTick(); ovTick(); weLiveTick(); } });
     /* 2026-12-03：取消 6 秒自动发布。本机改动一律只存本机，只有点「☁ 发布到云端」才推云端。 */
     setSync("idle");                                /* 状态条初始态 */
     window.addEventListener("online",()=>{ _net=true; flushQueue(); cloudPull(); });
     window.addEventListener("offline",()=>{ _net=false; setSync("fail","当前离线"); });
   }
-  setInterval(renderHeaderInfo,60000);
-  setInterval(ovTick,60000);              /* 首页「此刻」每分钟局部刷新（当前时段/下一节课） */
-  setInterval(weLiveTick,60000);          /* 周末课表：仅节次变化时局部刷新，不打断操作 */
-  setInterval(SYNC_autoTick,30000);       /* 看板自动课程预告：每 30 秒更新留言框（本节/下节切换及时） */
+  /* 常驻定时刷新：后台标签页/家长查询页没必要跑，回前台时由上面的 visibilitychange 立即补齐。
+     这样手机锁屏后不做无谓的 DOM 重建和本地读写，省电也更稳。 */
+  if(!PARENT){
+    setInterval(()=>{if(!document.hidden)renderHeaderInfo();},60000);
+    setInterval(()=>{if(!document.hidden)ovTick();},60000);              /* 首页「此刻」每分钟局部刷新（当前时段/下一节课） */
+    setInterval(()=>{if(!document.hidden)weLiveTick();},60000);          /* 周末课表：仅节次变化时局部刷新，不打断操作 */
+    setInterval(()=>{if(!document.hidden)SYNC_autoTick();},30000);       /* 看板自动课程预告：每 30 秒更新留言框（本节/下节切换及时） */
+  }
   window.addEventListener("resize",()=>{syncTabH();if(CUR==="tt")ttDrawNow();});
   /* 地址栏展开/收起会改变视觉视口（不改变 window 尺寸），此时实时重算成绩区高度，滚动区始终贴合可视区 */
   if(window.visualViewport){window.visualViewport.addEventListener("resize",syncTabH);window.visualViewport.addEventListener("scroll",syncTabH);}
@@ -6774,7 +6778,8 @@ function rdFitPickCols(){
   }
   box.style.gridTemplateColumns="repeat("+best+",minmax(0,1fr))";
 }
-if(typeof window!=="undefined")window.addEventListener("resize",()=>{try{const m=document.getElementById("rdMask");if(m&&m.classList.contains("show"))rdFitPickCols();}catch(e){}});
+let RD_FIT_RAF=null;
+if(typeof window!=="undefined")window.addEventListener("resize",()=>{try{const m=document.getElementById("rdMask");if(m&&m.classList.contains("show")&&!RD_FIT_RAF){RD_FIT_RAF=requestAnimationFrame(()=>{RD_FIT_RAF=null;rdFitPickCols();});}}catch(e){}});
 function rdmPickHTML(){
   const names=hwSortNames(roster());
   const st=rdStateCount();
