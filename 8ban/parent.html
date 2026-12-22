@@ -1218,6 +1218,8 @@ tr.rowc:active{background:#eef2ff}
 .cfm-ic{font-size:30px;text-align:center;margin-bottom:8px}
 .cfm-tt{font-size:17px;font-weight:900;color:#1a2233;text-align:center;margin-bottom:8px}
 .cfm-msg{font-size:13.5px;color:#64748b;line-height:1.6;text-align:center;margin-bottom:18px}
+.cfm-input{display:block;width:100%;min-height:44px;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:15px;color:#1a2233;background:#f8fafc;margin:-6px 0 16px;outline:none;box-sizing:border-box}
+.cfm-input:focus{border-color:var(--c1);background:#fff}
 .cfm-btns{display:flex;gap:10px}
 .cfm-btn{flex:1;min-height:44px;border-radius:12px;border:1.5px solid #e2e8f0;background:#fff;color:#475569;font-size:15px;font-weight:800;cursor:pointer}
 .cfm-btn:active{transform:scale(.97)}
@@ -1494,6 +1496,7 @@ tr.rowc:active{background:#eef2ff}
       <div class="cfm-ic" id="cfmIc">⚠️</div>
       <div class="cfm-tt" id="cfmTt">请确认</div>
       <div class="cfm-msg" id="cfmMsg"></div>
+      <input class="cfm-input" id="cfmInput" type="text" autocomplete="off" style="display:none" />
       <div class="cfm-btns">
         <button class="cfm-btn" id="cfmCancel">取消</button>
         <button class="cfm-btn pri" id="cfmOk">确定</button>
@@ -1517,7 +1520,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="c2635e68";
+const BUILD="a1477351";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -2160,6 +2163,7 @@ function boot(){
   if(LS("g8_sync_auto","1")!=="0" && LS("g8_sync_url",""))setTimeout(SYNC_autoconn,120);
   /* 早读之星实时同步：固定班级 topic 自动连接（无需口令），手机/电脑打开即连，retain 推最新名单。家长版不连。 */
   if(!PARENT && typeof RD_mqttConnect==="function"){
+    setTimeout(rdPrune,400);   /* 启动后清理 90 天前的早读历史，防止本地存储增长；不影响积分账本 */
     setTimeout(RD_mqttConnect,200);
     /* 回前台自愈：手机锁屏/切后台后 WebSocket 可能半死(readyState 仍 1 但消息已丢)或错过消息。
        回前台时对已连线路重发 SUBSCRIBE（broker 会再推一次 retain 最新名单 → 手机/电脑两端对齐），断线立即重连。
@@ -4329,8 +4333,8 @@ function ensurePdfLibs(){
 }
 async function seatExportPDF(){
   const el=document.querySelector('.seat-scroll');
-  if(!el){ alert('未找到座位表，请先打开「座位」页面再导出'); return; }
-  if(!ensurePdfLibs()){ alert('PDF 组件未加载，请刷新页面后重试（或改用电脑浏览器导出）。'); return; }
+  if(!el){ cfmNotice('未找到座位表，请先打开「座位」页面再导出'); return; }
+  if(!ensurePdfLibs()){ cfmNotice('PDF 组件未加载，请刷新页面后重试（或改用电脑浏览器导出）。'); return; }
   _pdfBusy(true);
   try{
     /* 导出专用副本：给每个座位补「总分 / 班名」，绝不改屏幕 DOM 与云端座位数据 */
@@ -4364,7 +4368,7 @@ async function seatExportPDF(){
     const canvas=await _shotClone(clone,{width:1020,pad:14,padY:12,clone:false,extraCSS:css,
       sub:((CUR_EXAM||'')+' · '+((DATA&&DATA.meta&&DATA.meta.date)||'').slice(0,10)).trim()});
     _pdfFromCanvas(canvas,(CLS||'班级')+'_座位表.pdf','landscape');
-  }catch(e){ alert('导出失败：'+((e&&e.message)||e)); }
+  }catch(e){ cfmNotice('导出失败：'+((e&&e.message)||e)); }
   finally{ _pdfBusy(false); }
 }
 /* 导出图片预览层：展示大图，手机可长按「存储到照片/图片」直接进图库；也保留「下载到文件」 */
@@ -4399,8 +4403,8 @@ async function _imgPreviewShow(blob,filename){
 /* 课程表导出图片（PNG） */
 async function ttExportImage(){
   const el=document.querySelector('.tt-grid');
-  if(!el){ alert('未找到课程表，请先打开「课表」页面再导出'); return; }
-  if(!ensurePdfLibs()){ alert('图片组件未加载，请刷新页面后重试'); return; }
+  if(!el){ cfmNotice('未找到课程表，请先打开「课表」页面再导出'); return; }
+  if(!ensurePdfLibs()){ cfmNotice('图片组件未加载，请刷新页面后重试'); return; }
   const today=((DATA&&DATA.meta&&DATA.meta.date)||'').slice(0,10);
   _pdfBusy(true);
   try{
@@ -4433,7 +4437,7 @@ async function ttExportImage(){
     const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
     if(!blob) throw new Error('图片生成失败');
     await _imgPreviewShow(blob,(CLS||'班级')+'_课程表.png');
-  }catch(e){ alert('导出失败：'+((e&&e.message)||e)); }
+  }catch(e){ cfmNotice('导出失败：'+((e&&e.message)||e)); }
   finally{ _pdfBusy(false); }
 }
 /* 编辑模式：长按座位（>480ms）切换性别，普通点按仍为选座交换 —— 与选座点击彻底分离，杜绝误触 */
@@ -4845,7 +4849,7 @@ function exportRollMonth(){
   const stat=rollMonthStats(),names=rollRoster();
   const rows=[["姓名","请假次数"]];
   names.forEach(n=>{const x=stat[n];if(x.天>0)rows.push([n,x.请]);});
-  if(rows.length===1){alert(ROLL_MONTH+" 暂无考勤异常记录可导出");return;}
+  if(rows.length===1){cfmNotice(ROLL_MONTH+" 暂无考勤异常记录可导出");return;}
   xlsxDownload(`考勤月度统计_${ROLL_MONTH}.xlsx`,[{name:ROLL_MONTH+"月度统计",rows}]);
   toast("📊 月度考勤统计已导出");
 }
@@ -5182,7 +5186,7 @@ function hwExport(id){
   toast("📤 该次作业记录已导出");
 }
 async function hwDel(id){if(!await cfmWait("确定删除该作业记录？"))return;LSset("g8_hw",LS("g8_hw",[]).filter(x=>x.id!==id));refresh();}
-function hwAdd(){const date=document.getElementById("hwDate").value||todayStr();const subject=document.getElementById("hwSub").value;const content=document.getElementById("hwContent").value.trim();if(!content){alert("请填写作业内容");return;}const partMode=document.getElementById("audPart")&&document.getElementById("audPart").classList.contains("seg-on");const weakMode=HW_AUD_WEAK;const audience=((partMode||weakMode)&&HW_AUD&&HW_AUD.length)?HW_AUD.slice():null;const HW=LS("g8_hw",[]);HW.push({id:Date.now(),date,subject,content,due:"",done:[],audience});HW_AUD=null;HW_AUD_WEAK=false;LSset("g8_hw",HW);toast(audience?("📝 作业已添加 · 面向 "+audience.length+" 人"):"📝 作业已添加");refresh();}
+function hwAdd(){const date=document.getElementById("hwDate").value||todayStr();const subject=document.getElementById("hwSub").value;const content=document.getElementById("hwContent").value.trim();if(!content){cfmNotice("请填写作业内容");return;}const partMode=document.getElementById("audPart")&&document.getElementById("audPart").classList.contains("seg-on");const weakMode=HW_AUD_WEAK;const audience=((partMode||weakMode)&&HW_AUD&&HW_AUD.length)?HW_AUD.slice():null;const HW=LS("g8_hw",[]);HW.push({id:Date.now(),date,subject,content,due:"",done:[],audience});HW_AUD=null;HW_AUD_WEAK=false;LSset("g8_hw",HW);toast(audience?("📝 作业已添加 · 面向 "+audience.length+" 人"):"📝 作业已添加");refresh();}
 /* 记交作业：局部更新单条，不整页重建（消除抖动） */
 function hwToggleLocal(id,name){
   const HW=LS("g8_hw",[]), it=HW.find(x=>x.id===id);if(!it)return;
@@ -5246,14 +5250,14 @@ function hwCycleSort(){
 function setHWMode(m){HW_MODE=(HW_MODE===m)?"normal":m;refresh();}
 function ptPush(name,delta,source,reason,hwId){const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason,source,hwId:hwId||null});LSset("g8_pt",PT);}
 /* 快捷表扬/批评：点姓名旁按钮 → 输入事由 → 记入积分（关联本条作业 hwId），局部反馈不整页重建 */
-function hwQuickPraise(id,name){
-  const reason=prompt(`👍 表扬「${name}」——请输入事由（如：作业工整、主动帮同学讲题）`,"作业表现优秀");
+async function hwQuickPraise(id,name){
+  const reason=await cfmPrompt({title:'👍 表扬 '+name,msg:'请输入事由（如：作业工整、主动帮同学讲题）',input:"作业表现优秀",ok:'记一笔'});
   if(reason===null)return;
   ptPush(name,2,"praise",reason.trim()||"作业表扬",id);
   hwRepaint(id);hwFlash(name,"👍 +2");
 }
-function hwQuickCritic(id,name){
-  const reason=prompt(`👎 批评「${name}」——请输入事由（如：作业未交、抄袭、敷衍）`,"作业未交");
+async function hwQuickCritic(id,name){
+  const reason=await cfmPrompt({title:'👎 批评 '+name,msg:'请输入事由（如：作业未交、抄袭、敷衍）',input:"作业未交",ok:'记一笔'});
   if(reason===null)return;
   ptPush(name,-2,"critic",reason.trim()||"作业批评",id);
   hwRepaint(id);hwFlash(name,"👎 −2");
@@ -5285,18 +5289,36 @@ function cfmAsk(opt,onOk,onCancel){
   ok.textContent=opt.ok||'确定';
   ok.className='cfm-btn pri'+(opt.blue?' blue':'');
   const cancel=document.getElementById('cfmCancel');
-  if(cancel)cancel.textContent=opt.cancel||'取消';
+  if(cancel){cancel.textContent=opt.cancel||'取消';cancel.style.display=opt.onlyOk?'none':'';}
+  const inp=document.getElementById('cfmInput');
+  if(inp){
+    if(opt.input!==undefined){inp.style.display='block';inp.value=opt.input||'';inp.placeholder=opt.ph||'';}
+    else{inp.style.display='none';inp.value='';}
+  }
   _cfmOnOk=typeof onOk==='function'?onOk:null;
   _cfmOnCancel=typeof onCancel==='function'?onCancel:null;
   m.classList.add('show');
+  if(opt.input!==undefined&&inp)setTimeout(()=>{try{inp.focus();if(inp.select)inp.select();}catch(e){}},80);
 }
-function cfmClose(){const fn=_cfmOnCancel;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');_cfmOnOk=null;_cfmOnCancel=null;if(fn)try{fn();}catch(e){}}
-function cfmConfirm(){const fn=_cfmOnOk;_cfmOnOk=null;_cfmOnCancel=null;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');if(fn)fn();}
+function cfmClose(){const fn=_cfmOnCancel;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');const inp=document.getElementById('cfmInput');if(inp)inp.style.display='none';_cfmOnOk=null;_cfmOnCancel=null;if(fn)try{fn();}catch(e){}}
+function cfmConfirm(){const fn=_cfmOnOk;const inp=document.getElementById('cfmInput');const val=(inp&&inp.style.display!=='none')?inp.value:undefined;_cfmOnOk=null;_cfmOnCancel=null;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');if(inp)inp.style.display='none';if(fn)fn(val);}
 /* 等待式确认：await cfmWait(msg) → true=确定 / false=取消（遮罩、ESC、取消键都算取消）。
    用法：async function f(){ if(!await cfmWait('确定删除？'))return; ... } */
 function cfmWait(opt){
   if(!document.getElementById('cfmMask'))return Promise.resolve(false);
   return new Promise(res=>cfmAsk(typeof opt==='string'?{msg:opt}:opt,()=>res(true),()=>res(false)));
+}
+/* 等待式输入：await cfmPrompt({title,msg,input,ph,ok}) → 字符串=确定 / null=取消。替代原生 prompt。 */
+function cfmPrompt(opt){
+  if(!document.getElementById('cfmMask'))return Promise.resolve(null);
+  const o=typeof opt==='string'?{msg:opt}:Object.assign({},opt);
+  if(o.input===undefined)o.input='';
+  return new Promise(res=>cfmAsk(o,v=>res(v==null?null:v),()=>res(null)));
+}
+/* 单按钮提示：cfmNotice(msg) 只显示「知道了」，替代原生 alert（不阻塞、不需 await）。 */
+function cfmNotice(msg,opt){
+  const base=typeof msg==='string'?{msg:msg}:msg;
+  cfmAsk(Object.assign({icon:'ℹ️',title:'提示',ok:'知道了',blue:true,onlyOk:true},base||{}),null,null);
 }
 /* 静态节点，直接绑定一次（不随 main 重建） */
 document.addEventListener('DOMContentLoaded',()=>{
@@ -5322,13 +5344,15 @@ function pubToast(msg, ok){
   clearTimeout(el._t);
   el._t=setTimeout(function(){ el.style.opacity="0"; }, ok===undefined ? 1500 : 3000);
 }
-function hwPenalty(id){
+async function hwPenalty(id){
   const HW=LS("g8_hw",[]);const it=HW.find(x=>x.id===id);if(!it)return;
   const done=new Set(it.done||[]);
   const undone=audList(it).filter(n=>!done.has(n));  /* 与页面显示的「未交N人」同源：只扣面向名单的人，部分同学作业不再误扣全班 */
-  if(!undone.length){alert("全部已交，无需扣分");return;}
+  if(!undone.length){cfmNotice("全部已交，无需扣分");return;}
   const def=it.penalty||-2;
-  const pen=parseInt(prompt(`「${it.date} ${it.subject}」未交 ${undone.length} 人。每人扣几分？（负数，如 -2）`,String(def)),10);
+  const penStr=await cfmPrompt({title:'作业未交扣分',msg:`「${it.date} ${it.subject}」未交 ${undone.length} 人。每人扣几分？（负数，如 -2）`,input:String(def),ok:'确认扣分'});
+  if(penStr===null)return;
+  const pen=parseInt(penStr,10);
   if(isNaN(pen))return;
   let PT=LS("g8_pt",[]).filter(e=>!(e.source==="hw"&&e.hwId===id));
   undone.forEach(n=>PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name:n,delta:pen,reason:`${it.date} ${it.subject}作业未交`,source:"hw",hwId:id}));
@@ -5380,7 +5404,7 @@ function exportRoll(){const names=rollRoster(),ROLL=LS("g8_roll",{});const rows=
 function exportPoints(){const names=roster(),PT=LS("g8_pt",[]);const ptRows=[["姓名","分值(+/-)","事由","来源"]];PT.forEach(e=>ptRows.push([e.name,e.delta,e.reason||"",SRC[e.source]||e.source]));const bal={};names.forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});const ptSum=[["姓名","当前积分"]];Object.entries(bal).sort((a,b)=>b[1]-a[1]).forEach(([n,v])=>ptSum.push([n,v]));xlsxDownload(`积分记录_${todayStr()}.xlsx`,[{name:"积分明细",rows:ptRows},{name:"积分汇总",rows:ptSum}]);toast("📊 积分记录已导出");}
 function exportChat(){const CH=LS("g8_chat",[]);const rows=[["日期","姓名","类型","内容","是否需回访"]];CH.forEach(c=>rows.push([c.date,c.name,c.type,c.text||"",c.follow?"是":""]));xlsxDownload(`谈心记录_${todayStr()}.xlsx`,[{name:"谈心记录",rows}]);toast("📊 谈心记录已导出");}function exportMemo(){const fT=t=>{if(!t)return"";const d=new Date(t),p=n=>String(n).padStart(2,"0");return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};const rows=[["时间","内容"]];LS("g8_memo",[]).forEach(m=>rows.push([fT(m.time),m.text||""]));xlsxDownload(`备忘录_${todayStr()}.xlsx`,[{name:"备忘录",rows}]);toast("📊 备忘录已导出");}
 function exportTodo(){const rows=[["内容","优先级","状态"]];LS("g8_todo",[]).forEach(t=>rows.push([t.text||"",PRI_LBL[t.pri||'mid'],t.done?"已完成":"未完成"]));xlsxDownload(`待办_${todayStr()}.xlsx`,[{name:"待办",rows}]);toast("📊 待办已导出");}
-function exportRandRoll(){const arr=[...RAND_DRAWN];if(!arr.length){alert("本轮还没有抽到任何人");return;}const rows=[["序号","姓名"]];arr.forEach((n,i)=>rows.push([i+1,n]));xlsxDownload(`随机点名_本轮名单_${todayStr()}.xlsx`,[{name:"本轮已抽",rows}]);toast("📊 本轮已抽名单已导出");}
+function exportRandRoll(){const arr=[...RAND_DRAWN];if(!arr.length){cfmNotice("本轮还没有抽到任何人");return;}const rows=[["序号","姓名"]];arr.forEach((n,i)=>rows.push([i+1,n]));xlsxDownload(`随机点名_本轮名单_${todayStr()}.xlsx`,[{name:"本轮已抽",rows}]);toast("📊 本轮已抽名单已导出");}
 function exportTimetable(){const t=getTT();const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");const rows=[["节次","时间"].concat(t.days)];t.periods.forEach(p=>{const tm=TT_TIMES[p]?fmt(TT_TIMES[p][0]):"";const row=[p,tm];t.days.forEach(d=>{const c=t.grid[d]&&t.grid[d][p];row.push(c&&c.subj?(c.subj+(c.teacher?"("+c.teacher+")":"")):"—");});rows.push(row);});xlsxDownload(`${(CLS||'班级')}_课程表_${todayStr()}.xlsx`,[{name:"课程表",rows}]);pubToast("✅ 课程表已导出 Excel",true);}
 /* 导出 JSON 备份（机读，用于换机/恢复，与 Excel 并存） */
 /* 导出 JSON 备份：日常业务数据 + 本机偏好/布局（座位含性别、住校生、视角、作息、家长绑定）。
@@ -5406,7 +5430,7 @@ async function importBackup(inp){
     const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind",read:"g8_read"};
     names.forEach(([k])=>LSset(map[k],d[k]));
     toast(`📦 已恢复 ${names.length} 类数据`);setTimeout(()=>location.reload(),300);
-  }catch(e){alert("导入失败：文件格式错误");}inp.value="";};
+  }catch(e){cfmNotice("导入失败：文件格式错误");}inp.value="";};
   r.readAsText(f);
 }
 
@@ -5473,9 +5497,9 @@ function parseSheetXml(xml,shared){
 function importSheetFile(inp){
   const f=inp.files[0];if(!f){return;}
   const isCsv=/\.csv$/i.test(f.name)||f.type==="text/csv";
-  const done=rows=>{try{openImportDialog(rows);}catch(e){alert("解析失败："+e.message);}inp.value="";};
+  const done=rows=>{try{openImportDialog(rows);}catch(e){cfmNotice("解析失败："+e.message);}inp.value="";};
   if(isCsv){const r=new FileReader();r.onload=()=>done(parseCSV(r.result));r.readAsText(f,"utf-8");return;}
-  f.arrayBuffer().then(ab=>parseXLSX(ab)).then(done).catch(e=>{alert("Excel 解析失败（"+e.message+"）。请另存为 CSV（逗号分隔）再导入，或在电脑端由 AI 生成数据包。");inp.value="";});
+  f.arrayBuffer().then(ab=>parseXLSX(ab)).then(done).catch(e=>{cfmNotice("Excel 解析失败（"+e.message+"）。请另存为 CSV（逗号分隔）再导入，或在电脑端由 AI 生成数据包。");inp.value="";});
 }
 function detectImportMap(header){
   const map={name:null,kao:null,z:null,r:null,l:null,subs:{}};
@@ -5489,7 +5513,7 @@ function detectImportMap(header){
   return map;
 }
 function openImportDialog(rows){
-  if(!rows||rows.length<2){alert("未读取到任何成绩行。");return;}
+  if(!rows||rows.length<2){cfmNotice("未读取到任何成绩行。");return;}
   const header=rows[0].map((x,i)=>({t:(x||"").trim(),i}));
   const map=detectImportMap(rows[0]);
   const modal=document.getElementById("impModal");const body=document.getElementById("impBody");
@@ -5572,7 +5596,7 @@ function importDataJson(inp){
   r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d||!d.exams||!d.meta)throw 0;
     if(!await cfmWait("用该数据包整体替换当前数据（含 "+Object.keys(d.exams).length+" 场考试）？")){inp.value="";return;}
     DATA=d;CUR_EXAM=d.meta.default||Object.keys(d.exams)[0];LSset("g8_data",DATA);toast("📦 已导入数据包");setTimeout(()=>location.reload(),300);}
-  catch(e){alert("导入失败：不是有效的工作台数据包(JSON)。");}inp.value="";};
+  catch(e){cfmNotice("导入失败：不是有效的工作台数据包(JSON)。");}inp.value="";};
   r.readAsText(f);
 }
 async function resetImported(){
@@ -5611,13 +5635,13 @@ function vPoints(){
 }
 function praiseAdd(){
   const name=document.getElementById("ptName").value;
-  if(!name){alert("请先选择学生");return;}
+  if(!name){cfmNotice("请先选择学生");return;}
   const v=parseInt(document.getElementById("ptPraise").value,10);
-  if(isNaN(v)||v<=0){alert("表扬分值为正数");return;}
+  if(isNaN(v)||v<=0){cfmNotice("表扬分值为正数");return;}
   const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:v,reason:"表扬",source:"praise"});
   LSset("g8_pt",PT);refresh();
 }
-function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){alert("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now(),name,delta,reason});LSset("g8_pt",PT);refresh();}
+function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){cfmNotice("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now(),name,delta,reason});LSset("g8_pt",PT);refresh();}
 function ptDel(id){PT_markDel(id);LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==id));refresh();}
 
 /* ---------- 谈心谈话记录 ---------- */
@@ -6181,9 +6205,9 @@ function chatAdd(){
   const type=document.getElementById("chatType").value;
   const text=(document.getElementById("chatText").value||"").trim();
   const follow=document.getElementById("chatFollow").checked;
-  if(!name){alert("请填写学生姓名");return;}
-  if(!roster().includes(name)){alert("未找到该学生："+name);return;}
-  if(!text){alert("请填写谈话内容");return;}
+  if(!name){cfmNotice("请填写学生姓名");return;}
+  if(!roster().includes(name)){cfmNotice("未找到该学生："+name);return;}
+  if(!text){cfmNotice("请填写谈话内容");return;}
   const CH=LS("g8_chat",[]);CH.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,text,follow});LSset("g8_chat",CH);toast("💬 已记录");refresh();
 }
 async function chatDel(id){if(!await cfmWait("删除该条谈话记录？"))return;LSset("g8_chat",LS("g8_chat",[]).filter(c=>c.id!==id));refresh();}
@@ -6230,8 +6254,8 @@ function discAdd(){
   const type=document.getElementById("discType").value;
   const deal=document.getElementById("discDeal").value;
   const desc=(document.getElementById("discDesc").value||"").trim();
-  if(!name){alert("请填写学生姓名");return;}
-  if(!roster().includes(name)){alert("未找到该学生："+name);return;}
+  if(!name){cfmNotice("请填写学生姓名");return;}
+  if(!roster().includes(name)){cfmNotice("未找到该学生："+name);return;}
   const D=LS("g8_disc",[]);D.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,deal,desc});LSset("g8_disc",D);toast("⚠️ 违纪记录已登记");refresh();
 }
 async function discDel(id){if(!await cfmWait("删除该条违纪记录？"))return;LSset("g8_disc",LS("g8_disc",[]).filter(c=>c.id!==id));refresh();}
@@ -6326,7 +6350,7 @@ function recExport(id){
   xlsxDownload(`抽背_${it.date}_${it.subject}.xlsx`,[{name:"抽背记录",rows}]);
   toast("📤 该次抽背记录已导出");
 }
-function recAdd(){const date=document.getElementById("recDate").value||todayStr();const subject=document.getElementById("recSub").value;const content=document.getElementById("recContent").value.trim();if(!content){alert("请填写抽背内容");return;}const partMode=document.getElementById("recAudPart")&&document.getElementById("recAudPart").classList.contains("seg-on");const weakMode=REC_AUD_WEAK;const audience=((partMode||weakMode)&&REC_AUD&&REC_AUD.length)?REC_AUD.slice():null;const REC=LS("g8_recite",[]);REC.push({id:Date.now(),date,subject,content,done:[],audience});REC_AUD=null;REC_AUD_WEAK=false;LSset("g8_recite",REC);toast(audience?("📚 抽背已添加 · 面向 "+audience.length+" 人"):"📚 抽背已添加");refresh();}
+function recAdd(){const date=document.getElementById("recDate").value||todayStr();const subject=document.getElementById("recSub").value;const content=document.getElementById("recContent").value.trim();if(!content){cfmNotice("请填写抽背内容");return;}const partMode=document.getElementById("recAudPart")&&document.getElementById("recAudPart").classList.contains("seg-on");const weakMode=REC_AUD_WEAK;const audience=((partMode||weakMode)&&REC_AUD&&REC_AUD.length)?REC_AUD.slice():null;const REC=LS("g8_recite",[]);REC.push({id:Date.now(),date,subject,content,done:[],audience});REC_AUD=null;REC_AUD_WEAK=false;LSset("g8_recite",REC);toast(audience?("📚 抽背已添加 · 面向 "+audience.length+" 人"):"📚 抽背已添加");refresh();}
 function recToggle(id,name){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=it.done||[];const i=it.done.indexOf(name);if(i>=0)it.done.splice(i,1);else it.done.push(name);LSset("g8_recite",REC);refresh();}
 function recAllDone(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=recAudList(it).slice();LSset("g8_recite",REC);toast("✅ 已全部标记已背");refresh();}
 function recClear(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=[];LSset("g8_recite",REC);toast("🧹 已全部标记未背");refresh();}
@@ -6370,7 +6394,7 @@ function vMemo(){
   h+=`<div class="toolbar" style="margin-top:8px"><button class="act-btn" onclick="exportMemo()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出Excel</span></button></div>`;
   return h;
 }
-function memoAdd(){const t=document.getElementById("memoText").value.trim();if(!t){alert("便签内容不能为空");return;}const L=LS("g8_memo",[]);L.push({id:Date.now()+""+Math.floor(Math.random()*1e6),time:Date.now(),text:t,color:'amber',pin:false});LSset("g8_memo",L);toast("📌 已保存");refresh();}
+function memoAdd(){const t=document.getElementById("memoText").value.trim();if(!t){cfmNotice("便签内容不能为空");return;}const L=LS("g8_memo",[]);L.push({id:Date.now()+""+Math.floor(Math.random()*1e6),time:Date.now(),text:t,color:'amber',pin:false});LSset("g8_memo",L);toast("📌 已保存");refresh();}
 function memoDel(id){const L=LS("g8_memo",[]).filter(m=>m.id!==id);LSset("g8_memo",L);refresh();}
 function memoPin(id){const L=LS("g8_memo",[]);const m=L.find(x=>x.id===id);if(!m)return;m.pin=!m.pin;LSset("g8_memo",L);refresh();}
 function memoCycleColor(id){const L=LS("g8_memo",[]);const m=L.find(x=>x.id===id);if(!m)return;const i=MEMO_COLORS.indexOf(m.color||'amber');m.color=MEMO_COLORS[(i+1)%MEMO_COLORS.length];LSset("g8_memo",L);refresh();}
@@ -6427,7 +6451,7 @@ function todoRow(t){
   }
   return `<div class="todo-item ${t.done?'done':''} pri-${pri}">${left}</div>`;
 }
-function todoAdd(){const t=document.getElementById("todoText").value.trim();if(!t){alert("待办内容不能为空");return;}const L=LS("g8_todo",[]);L.push({id:Date.now()+""+Math.floor(Math.random()*1e6),done:false,text:t,time:Date.now(),pri:'mid'});LSset("g8_todo",L);toast("✅ 已添加");refresh();}
+function todoAdd(){const t=document.getElementById("todoText").value.trim();if(!t){cfmNotice("待办内容不能为空");return;}const L=LS("g8_todo",[]);L.push({id:Date.now()+""+Math.floor(Math.random()*1e6),done:false,text:t,time:Date.now(),pri:'mid'});LSset("g8_todo",L);toast("✅ 已添加");refresh();}
 
 /* ---------- 数据备份与恢复 ---------- */
 function vBackup(){
@@ -6676,6 +6700,21 @@ function RD_syncBadge(txt){
     if(!el)return;el.className=(el.id==="rdmSync"?"rdm-sync":"rd-sync-badge")+(cls?" "+cls:"");
     el.textContent=(el.id==="rdmSync"?(conn?"📡 ":"📴 "):"")+label;
   });
+}
+/* 早读历史裁剪：g8_read 按日期存，仅保留最近 90 天，防止长期使用后本地存储无限增长。
+   只删整日的旧 key，不影响当天展示/逻辑时钟/逐生墓碑；远端 retain 只推当天，不会重放历史日期。
+   注意：积分流水 g8_pt 是账本（总分=流水求和、云端按 id 合并），裁剪会改总分且被云端回填，故不裁。 */
+const RD_KEEP_DAYS=90;
+function rdPrune(){
+  try{
+    const all=LS("g8_read",{});
+    const keys=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    if(keys.length<=RD_KEEP_DAYS)return 0;
+    const cut=keys.slice(0,keys.length-RD_KEEP_DAYS);
+    cut.forEach(k=>delete all[k]);
+    LSset("g8_read",all);   /* g8_read 写入不触发 PT_publish，安全 */
+    return cut.length;
+  }catch(e){return 0;}
 }
 function rdDay(d){const all=LS("g8_read",{});const day=all[d||RD_DATE]||{};day.good=day.good||[];day.weak=day.weak||[];day.gone=day.gone||{};day.clr=Number(day.clr)||0;return day;}
 function rdStateOf(name,d){const day=rdDay(d);if(day.good.some(x=>x.n===name))return"good";if(day.weak.some(x=>x.n===name))return"weak";return"";}
@@ -7289,7 +7328,7 @@ function ttEdit(d,p){const t=getTT();const cur=(t.grid[d]&&t.grid[d][p])||{};con
 function ttSaveCell(d,p){const subj=document.getElementById("ttSubSel").value;const teacher=document.getElementById("ttTch").value.trim();const t=getTT();if(!t.grid[d])t.grid[d]={};if(subj==="空")t.grid[d][p]=null;else t.grid[d][p]={subj,teacher};LSset("g8_tt",t);document.getElementById("ttModal").classList.remove("show");toast("🗓 已保存");refresh();}
 function ttClearCell(d,p){const t=getTT();if(t.grid[d])t.grid[d][p]=null;LSset("g8_tt",t);document.getElementById("ttModal").classList.remove("show");refresh();}
 async function ttReset(){if(!await cfmWait("确定清空整张课程表？"))return;const d=ttDefault();LSset("g8_tt",d);TT_FOCUS=null;refresh();}
-function ttCopyDay(){const t=getTT();const from=prompt("复制哪一天？（如：周一）",t.days[0]||"周一");if(!from||!t.grid[from]){alert("未找到该天");return;}const to=prompt("复制到哪一天？（如：周二）",t.days[1]||"周二");if(!to||!t.grid[to]){alert("未找到目标天");return;}t.grid[to]=JSON.parse(JSON.stringify(t.grid[from]));LSset("g8_tt",t);toast(`已复制 ${from} → ${to}`);refresh();}
+async function ttCopyDay(){const t=getTT();const from=await cfmPrompt({title:'复制课表',msg:'复制哪一天？（如：周一）',input:t.days[0]||"周一",ok:'下一步'});if(from===null)return;if(!t.grid[from]){cfmNotice("未找到该天");return;}const to=await cfmPrompt({title:'复制到',msg:'复制到哪一天？（如：周二）',input:t.days[1]||"周二",ok:'确认复制'});if(to===null)return;if(!t.grid[to]){cfmNotice("未找到目标天");return;}t.grid[to]=JSON.parse(JSON.stringify(t.grid[from]));LSset("g8_tt",t);toast(`已复制 ${from} → ${to}`);refresh();}
 
 /* ---------- 作息时间表（数据来自 DATA.meta.sched，随《作息时间表》文件更新） ---------- */
 let ZX_TIMER=null;
