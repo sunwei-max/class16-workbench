@@ -1516,7 +1516,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="21cdad0f";
+const BUILD="c2635e68";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -2305,14 +2305,14 @@ function renderSyncBar(){
   chip.innerHTML='<span class="sc-dot '+dot+'"></span>'+txt;
   chip.onclick=act?syncRetry:null;   /* 冲突/失败时可点击重试或拉取最新 */
 }
-function syncRetry(){
+async function syncRetry(){
   /* 冲突态：给出明确出路，避免「有队列→flushQueue→又冲突」形成无法解决的死循环 */
   if(_conflicts.size){
     const hasLocal=_queue.length>0;
     const tip="☁ 云端有他人改动"+(hasLocal?"，本机也有尚未同步的内容":"")+"。\n\n"+
       "点「确定」= 拉取云端最新覆盖本机"+(hasLocal?"（本机未同步内容将放弃）":"")+"\n"+
       "点「取消」= 保留现状，稍后再处理";
-    if((typeof confirm==="function")&&!confirm(tip)) return;
+    if(!await cfmWait(tip)) return;
     _queue.length=0; _conflicts.clear();   /* 采用云端为准：清掉待发队列与冲突标记 */
     /* 用户主动确认「采用云端覆盖本机」：直接强制拉取，不进 cloudPull 并发去重——
        否则启动时的后台拉取若在途（网络慢），本次确认会被排队吞掉，界面显示已同步但本机没变。 */
@@ -2324,7 +2324,7 @@ function syncRetry(){
     const dirty=cloudAllKeys().filter(it=>localDirty(it.k)).map(it=>it.k);
     const names={[cloudSeatKey()]:"座位表",[cloudTtKey()]:"课表",[cloudSchedKey()]:"作息"};
     const label=dirty.map(k=>names[k]||k).join("、");
-    const ok=confirm("本机有未发布的改动："+label+"。\n\n"+
+    const ok=await cfmWait("本机有未发布的改动："+label+"。\n\n"+
       "点「确定」= 立即发布到云端（全班同步）\n"+
       "点「取消」= 保留本机改动，稍后到对应页面发布");
     if(ok)publishDirty();
@@ -2349,7 +2349,7 @@ async function discardLocal(kind){
   if(!key){ toast("云端未启用"); return; }
   if(!localDirty(key)){ toast("本机没有未发布的改动"); return; }
   const name=isTT?"课表":(isZX?"作息":"座位表");
-  if(!confirm("放弃本机对"+name+"的未发布改动，恢复为云端已发布版本？（云端不受影响）"))return;
+  if(!await cfmWait("放弃本机对"+name+"的未发布改动，恢复为云端已发布版本？（云端不受影响）"))return;
   pubToast("☁ 正在拉取已发布版…");
   const v=await cloudGet(key);
   if(!v){ pubToast("❌ 读取失败，本机改动已保留",false); return; }
@@ -2426,7 +2426,7 @@ async function cloudSet(key,val,opts){
     _conflicts.add(key);   /* 标记该模块存在未解决冲突 */
     if(opts.auto){ setSync("conflict"); throw new Error("云端有他人改动，已跳过自动发布"); }
     const when=head.updated?("于 "+fmtTime(head.updated)):"此前";
-    const ok=(typeof confirm==="function")?confirm("☁ 云端内容已在 "+when+" 被其他人修改。\n继续发布将覆盖对方的改动。\n\n点「确定」覆盖对方，点「取消」先拉取最新再手动处理。"):true;
+    const ok=await cfmWait("☁ 云端内容已在 "+when+" 被其他人修改。\n继续发布将覆盖对方的改动。\n\n点「确定」覆盖对方，点「取消」先拉取最新再手动处理。");
     if(!ok){ setSync("conflict"); cloudPull(); throw new Error("已取消：已拉取云端最新，请在此基础上手动处理"); }
   }
   /* 3) PUT + sha 乐观锁 + 409 重试（文档 §三 3/4/5） */
@@ -2580,7 +2580,7 @@ async function restoreHistory(i){
   const isTT=HIST_KIND==="tt", key=isTT?cloudTtKey():cloudSeatKey();
   if(!key){ pubToast("本班无云端配置",false); return; }
   const dirtyWarn=localDirty(key)?"\n⚠ 你本机有尚未发布的调整，恢复后会被丢弃。":"";
-  if(!confirm("确定把全班切换到 V"+no+"（"+histTime(v.ts)+"）？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
+  if(!await cfmWait("确定把全班切换到 V"+no+"（"+histTime(v.ts)+"）？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
   pubToast("☁ 正在读取并恢复 V"+no+"…");
   let val=await cloudGetAt(key,v.sha);
   if(!val){ pubToast("❌ 读取该版本失败，请重试",false); return; }
@@ -2604,7 +2604,7 @@ async function restoreBuiltin(){
   const isTT=HIST_KIND==="tt", key=isTT?cloudTtKey():cloudSeatKey();
   if(!key){ pubToast("本班无云端配置",false); return; }
   const dirtyWarn=localDirty(key)?"\n⚠ 你本机有尚未发布的调整，恢复后会被丢弃。":"";
-  if(!confirm("确定把全班恢复到内置初始"+(isTT?"课表":"座位")+"版？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
+  if(!await cfmWait("确定把全班恢复到内置初始"+(isTT?"课表":"座位")+"版？\n当前版本会被覆盖，但历史版本仍保留在列表中。"+dirtyWarn)) return;
   let val;
   if(isTT){ val=JSON.parse(JSON.stringify(DATA.meta.tt||ttDefault())); }
   else{
@@ -2625,7 +2625,7 @@ function applyRestoreVal(isTT,val){
 /* 发布到云端：不再需要口令，任何人改动即可直接同步（冲突时由 cloudSet 提示是否覆盖） */
 async function publishSeat(){
   const key=cloudSeatKey(); if(!key){pubToast("本班无云端座位配置",false);return;}
-  if(!confirm("⚠ 提醒：座位表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
+  if(!await cfmWait("⚠ 提醒：座位表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
   pubToast("☁ 正在发布座位表…");
   try{ await cloudSet(key,seatData()); saveSeatToLS(); pubToast("✅ 座位表已发布到云端（全班实时同步）",true); }
   catch(e){ pubToast("❌ 发布失败："+(e&&e.message||e),false); }
@@ -2633,14 +2633,14 @@ async function publishSeat(){
 async function publishTt(){
   const key=cloudTtKey(); if(!key){pubToast("本班无云端课表配置",false);return;}
   const t=getTT();
-  if(!confirm("⚠ 提醒：课表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
+  if(!await cfmWait("⚠ 提醒：课表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
   pubToast("☁ 正在发布课表…");
   try{ await cloudSet(key,t); LSset("g8_tt",t); pubToast("✅ 课表已发布到云端（全班实时同步）",true); }
   catch(e){ pubToast("❌ 发布失败："+(e&&e.message||e),false); }
 }
 async function publishSched(val){
   const key=cloudSchedKey(); if(!key){pubToast("本班无云端作息配置",false);return;}
-  if(!confirm("⚠ 提醒：作息表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
+  if(!await cfmWait("⚠ 提醒：作息表发布后全班实时可见，确定发布到云端？")){ pubToast("已取消，未发布"); return; }
   pubToast("☁ 正在发布作息表…");
   try{ await cloudSet(key,val); SCHED_WORK=val; LSset("g8_sched",val); pubToast("✅ 作息表已发布到云端（全班实时同步）",true); refresh(); }
   catch(e){ pubToast("❌ 发布失败："+(e&&e.message||e),false); }
@@ -3676,8 +3676,8 @@ function tgtSet(n,yi,ben){
   const all=LS(TGT_KEY,{}), ov=all.ov||{}; ov[n]={yi:!!yi,ben:!!ben}; all.ov=ov;
   LSset(TGT_KEY,all); refresh(); toast(`✅ ${n} 已更新目标生标记`);
 }
-function tgtReset(){
-  if(!confirm("放弃本机对目标生名单的所有增减，恢复为年级下发的原始名单？"))return;
+async function tgtReset(){
+  if(!await cfmWait("放弃本机对目标生名单的所有增减，恢复为年级下发的原始名单？"))return;
   LSset(TGT_KEY,{}); refresh(); toast("↩ 已恢复年级原始名单");
 }
 function tgtExport(){
@@ -5073,7 +5073,7 @@ function SYNC_autoconn(){if(LS("g8_sync_auto","1")==="0"){SYNC_refreshStatus();r
 function SYNC_tap(){if(LS("g8_sync_auto","1")==="0")return;if(!document.getElementById("syncUrl"))return;if(!SYNC_token){if(document.getElementById("syncUrl").value.trim()){SYNC_publishOnReady=true;SYNC_connect();}return;}if(!SYNC_anyReady()){SYNC_publishOnReady=true;return;}
   SYNC_publish(SYNC_rollPayload());}
 function rollTap(n){const R=LS("g8_roll",{});const m=R[ROLL_DATE]||{};const cur=m[n]||"到";m[n]=(cur==="请")?"到":"请";R[ROLL_DATE]=m;LSset("g8_roll",R);refresh();SYNC_tap();}
-function rollResetDay(){if(!confirm("清空 "+ROLL_DATE+" 当日点名？"))return;const R=LS("g8_roll",{});delete R[ROLL_DATE];LSset("g8_roll",R);refresh();
+async function rollResetDay(){if(!await cfmWait("清空 "+ROLL_DATE+" 当日点名？"))return;const R=LS("g8_roll",{});delete R[ROLL_DATE];LSset("g8_roll",R);refresh();
   // 重置当日：把"无请假"的空格推送到看板（沿用当前班次标语与应到人数），避免看板残留旧请假名单
   if(LS("g8_sync_auto","1")!=="0"&&SYNC_token){var ok=SYNC_publish(SYNC_rollPayload());toast(ok?"已重置并同步到看板（无请假）":"已重置，看板未连接未同步");}}
 
@@ -5180,7 +5180,7 @@ function hwExport(id){
   xlsxDownload(`作业_${it.date}_${it.subject}.xlsx`,[{name:"作业记录",rows}]);
   toast("📤 该次作业记录已导出");
 }
-function hwDel(id){if(!confirm("确定删除该作业记录？"))return;LSset("g8_hw",LS("g8_hw",[]).filter(x=>x.id!==id));refresh();}
+async function hwDel(id){if(!await cfmWait("确定删除该作业记录？"))return;LSset("g8_hw",LS("g8_hw",[]).filter(x=>x.id!==id));refresh();}
 function hwAdd(){const date=document.getElementById("hwDate").value||todayStr();const subject=document.getElementById("hwSub").value;const content=document.getElementById("hwContent").value.trim();if(!content){alert("请填写作业内容");return;}const partMode=document.getElementById("audPart")&&document.getElementById("audPart").classList.contains("seg-on");const weakMode=HW_AUD_WEAK;const audience=((partMode||weakMode)&&HW_AUD&&HW_AUD.length)?HW_AUD.slice():null;const HW=LS("g8_hw",[]);HW.push({id:Date.now(),date,subject,content,due:"",done:[],audience});HW_AUD=null;HW_AUD_WEAK=false;LSset("g8_hw",HW);toast(audience?("📝 作业已添加 · 面向 "+audience.length+" 人"):"📝 作业已添加");refresh();}
 /* 记交作业：局部更新单条，不整页重建（消除抖动） */
 function hwToggleLocal(id,name){
@@ -5193,20 +5193,20 @@ function hwToggleLocal(id,name){
   hwRepaint(id);
 }
 /* 全部已交 / 全部未交：先确认显示当前进度，执行后卡片内出现撤销条（toast 已关闭，不能靠提示） */
-function hwAllDone(id){
+async function hwAllDone(id){
   const HW=LS("g8_hw",[]), it=HW.find(x=>x.id===id);if(!it)return;
   const aud=audList(it), prev=(it.done||[]).slice(), sub=aud.filter(n=>prev.includes(n)).length;
   if(prev.length===aud.length)return;
-  if(!confirm(`「${it.date} ${it.subject}」当前已交 ${sub}/${aud.length}，还有 ${aud.length-sub} 人未交。\n确定把全部 ${aud.length} 人都标记为已交？`))return;
+  if(!await cfmWait(`「${it.date} ${it.subject}」当前已交 ${sub}/${aud.length}，还有 ${aud.length-sub} 人未交。\n确定把全部 ${aud.length} 人都标记为已交？`))return;
   it.done=aud.slice();LSset("g8_hw",HW);
   HW_UNDO={id,prevDone:prev,label:`全部已交（原 ${sub}/${aud.length}）`};
   hwRepaint(id);
 }
-function hwClear(id){
+async function hwClear(id){
   const HW=LS("g8_hw",[]), it=HW.find(x=>x.id===id);if(!it)return;
   const aud=audList(it), prev=(it.done||[]).slice(), sub=aud.filter(n=>prev.includes(n)).length;
   if(!prev.length)return;
-  if(!confirm(`「${it.date} ${it.subject}」当前已交 ${sub}/${aud.length}。\n确定清空，把全部 ${aud.length} 人都标记为未交？`))return;
+  if(!await cfmWait(`「${it.date} ${it.subject}」当前已交 ${sub}/${aud.length}。\n确定清空，把全部 ${aud.length} 人都标记为未交？`))return;
   it.done=[];LSset("g8_hw",HW);
   HW_UNDO={id,prevDone:prev,label:`全部未交（原 ${sub}/${aud.length}）`};
   hwRepaint(id);
@@ -5274,9 +5274,9 @@ function hwCritic(id,name){ptPush(name,-2,"critic","作业批评",id);hwRepaint(
 function toast(msg){/* 按用户要求：全部提示语已关闭，toast 置为空操作（调用处保留，避免误删破坏逻辑） */}
 /* 通用确认弹层：替代在手机 WebView 里易被拦截的原生 confirm。
    cfmAsk({title,msg,ok,cancel,icon,blue},onOk) —— 点确定执行 onOk，点取消/遮罩关闭。 */
-let _cfmOnOk=null;
-function cfmAsk(opt,onOk){
-  const m=document.getElementById('cfmMask');if(!m)return;
+let _cfmOnOk=null,_cfmOnCancel=null;
+function cfmAsk(opt,onOk,onCancel){
+  const m=document.getElementById('cfmMask');if(!m){if(typeof onCancel==='function')onCancel();return;}
   document.getElementById('cfmIc').textContent=opt.icon||'⚠️';
   document.getElementById('cfmTt').textContent=opt.title||'请确认';
   document.getElementById('cfmMsg').textContent=opt.msg||'';
@@ -5286,10 +5286,17 @@ function cfmAsk(opt,onOk){
   const cancel=document.getElementById('cfmCancel');
   if(cancel)cancel.textContent=opt.cancel||'取消';
   _cfmOnOk=typeof onOk==='function'?onOk:null;
+  _cfmOnCancel=typeof onCancel==='function'?onCancel:null;
   m.classList.add('show');
 }
-function cfmClose(){const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');_cfmOnOk=null;}
-function cfmConfirm(){const fn=_cfmOnOk;cfmClose();if(fn)fn();}
+function cfmClose(){const fn=_cfmOnCancel;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');_cfmOnOk=null;_cfmOnCancel=null;if(fn)try{fn();}catch(e){}}
+function cfmConfirm(){const fn=_cfmOnOk;_cfmOnOk=null;_cfmOnCancel=null;const m=document.getElementById('cfmMask');if(m)m.classList.remove('show');if(fn)fn();}
+/* 等待式确认：await cfmWait(msg) → true=确定 / false=取消（遮罩、ESC、取消键都算取消）。
+   用法：async function f(){ if(!await cfmWait('确定删除？'))return; ... } */
+function cfmWait(opt){
+  if(!document.getElementById('cfmMask'))return Promise.resolve(false);
+  return new Promise(res=>cfmAsk(typeof opt==='string'?{msg:opt}:opt,()=>res(true),()=>res(false)));
+}
 /* 静态节点，直接绑定一次（不随 main 重建） */
 document.addEventListener('DOMContentLoaded',()=>{
   const ok=document.getElementById('cfmOk'),cancel=document.getElementById('cfmCancel'),mask=document.getElementById('cfmMask');
@@ -5388,13 +5395,13 @@ function exportJsonBackup(){
 }
 /* 导入 JSON 备份：先确认再逐键覆盖，导入后 reload 让启动逻辑重建内存态。
    旧版(_v 缺失)备份只含 10 类业务数据，按老逻辑导入不报错。 */
-function importBackup(inp){
+async function importBackup(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{
+  r.onload=async()=>{try{
     const d=JSON.parse(r.result);
     const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"]].filter(([k])=>d[k]!=null);
     if(!names.length)throw 0;
-    if(!confirm(`用该备份覆盖本机数据？将恢复：${names.map(x=>x[1]).join("、")}。\n当前这些数据会被替换，请先确认已保存现有内容。`)){inp.value="";return;}
+    if(!await cfmWait(`用该备份覆盖本机数据？将恢复：${names.map(x=>x[1]).join("、")}。\n当前这些数据会被替换，请先确认已保存现有内容。`)){inp.value="";return;}
     const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind",read:"g8_read"};
     names.forEach(([k])=>LSset(map[k],d[k]));
     toast(`📦 已恢复 ${names.length} 类数据`);setTimeout(()=>location.reload(),300);
@@ -5503,11 +5510,11 @@ function openImportDialog(rows){
   window.__impRows=rows;
   modal.classList.add("show");
 }
-function confirmImport(){
+async function confirmImport(){
   const rows=window.__impRows;if(!rows)return;
   const name=document.getElementById("impName").value.trim()||("导入-"+(DATA.meta.examOrder.length+1)+"场");
   /* 重名导入会静默覆盖那一场的全部成绩且不可撤销——必须先确认，给老师反悔机会 */
-  if(DATA.exams[name]&&!confirm("已存在名为「"+name+"」的考试。继续导入会覆盖该场全部成绩（不可撤销），确定继续？"))return;
+  if(DATA.exams[name]&&!await cfmWait("已存在名为「"+name+"」的考试。继续导入会覆盖该场全部成绩（不可撤销），确定继续？"))return;
   const ben=parseFloat(document.getElementById("impBen").value),benke=parseFloat(document.getElementById("impBenke").value);
   const nameCol=+document.getElementById("impNameCol").value;
   const map=detectImportMap(rows[0]);map.name=nameCol;
@@ -5561,14 +5568,14 @@ function mergeExam(name,exam){
 }
 function importDataJson(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!d.exams||!d.meta)throw 0;
-    if(!confirm("用该数据包整体替换当前数据（含 "+Object.keys(d.exams).length+" 场考试）？")){inp.value="";return;}
+  r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d||!d.exams||!d.meta)throw 0;
+    if(!await cfmWait("用该数据包整体替换当前数据（含 "+Object.keys(d.exams).length+" 场考试）？")){inp.value="";return;}
     DATA=d;CUR_EXAM=d.meta.default||Object.keys(d.exams)[0];LSset("g8_data",DATA);toast("📦 已导入数据包");setTimeout(()=>location.reload(),300);}
   catch(e){alert("导入失败：不是有效的工作台数据包(JSON)。");}inp.value="";};
   r.readAsText(f);
 }
-function resetImported(){
-  if(!confirm("恢复为内置数据？已导入数据将从本设备清除（若需保留请先导出备份JSON）。"))return;
+async function resetImported(){
+  if(!await cfmWait("恢复为内置数据？已导入数据将从本设备清除（若需保留请先导出备份JSON）。"))return;
   try{localStorage.removeItem("g8_data");}catch(e){}
   toast("已恢复内置数据");setTimeout(()=>location.reload(),300);
 }
@@ -6178,7 +6185,7 @@ function chatAdd(){
   if(!text){alert("请填写谈话内容");return;}
   const CH=LS("g8_chat",[]);CH.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,text,follow});LSset("g8_chat",CH);toast("💬 已记录");refresh();
 }
-function chatDel(id){if(!confirm("删除该条谈话记录？"))return;LSset("g8_chat",LS("g8_chat",[]).filter(c=>c.id!==id));refresh();}
+async function chatDel(id){if(!await cfmWait("删除该条谈话记录？"))return;LSset("g8_chat",LS("g8_chat",[]).filter(c=>c.id!==id));refresh();}
 
 /* ---------- 违纪记录（班级内部台账，家长版不可见；存 g8_disc） ---------- */
 function vDiscipline(){
@@ -6226,7 +6233,7 @@ function discAdd(){
   if(!roster().includes(name)){alert("未找到该学生："+name);return;}
   const D=LS("g8_disc",[]);D.push({id:Date.now()+Math.floor(Math.random()*1e6),date,name,type,deal,desc});LSset("g8_disc",D);toast("⚠️ 违纪记录已登记");refresh();
 }
-function discDel(id){if(!confirm("删除该条违纪记录？"))return;LSset("g8_disc",LS("g8_disc",[]).filter(c=>c.id!==id));refresh();}
+async function discDel(id){if(!await cfmWait("删除该条违纪记录？"))return;LSset("g8_disc",LS("g8_disc",[]).filter(c=>c.id!==id));refresh();}
 function exportDisc(){const D=LS("g8_disc",[]);const rows=[["日期","姓名","类型","处理","描述"]];D.forEach(d=>rows.push([d.date,d.name,d.type,d.deal||"",d.desc||""]));xlsxDownload(`违纪记录_${todayStr()}.xlsx`,[{name:"违纪记录",rows}]);toast("📊 违纪记录已导出");}
 
 /* ---------- 抽背登记（仿作业：添加任务→点学生切换已背/未背，绿=已背） ---------- */
@@ -6322,7 +6329,7 @@ function recAdd(){const date=document.getElementById("recDate").value||todayStr(
 function recToggle(id,name){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=it.done||[];const i=it.done.indexOf(name);if(i>=0)it.done.splice(i,1);else it.done.push(name);LSset("g8_recite",REC);refresh();}
 function recAllDone(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=recAudList(it).slice();LSset("g8_recite",REC);toast("✅ 已全部标记已背");refresh();}
 function recClear(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=[];LSset("g8_recite",REC);toast("🧹 已全部标记未背");refresh();}
-function recDel(id){if(!confirm("确定删除该抽背任务？"))return;LSset("g8_recite",LS("g8_recite",[]).filter(x=>x.id!==id));refresh();}
+async function recDel(id){if(!await cfmWait("确定删除该抽背任务？"))return;LSset("g8_recite",LS("g8_recite",[]).filter(x=>x.id!==id));refresh();}
 
 /* ---------- 备忘录（便签式随手记，本地保存） ---------- */
 let MEMO_EDIT=null;
@@ -6447,7 +6454,7 @@ function vBackup(){
 }
 function todoToggle(id){const L=LS("g8_todo",[]);const it=L.find(x=>x.id===id);if(!it)return;it.done=!it.done;LSset("g8_todo",L);refresh();}
 function todoDel(id){const L=LS("g8_todo",[]).filter(x=>x.id!==id);LSset("g8_todo",L);refresh();}
-function todoClearDone(){if(!confirm("确定清空所有已完成的待办？"))return;LSset("g8_todo",LS("g8_todo",[]).filter(x=>!x.done));refresh();}
+async function todoClearDone(){if(!await cfmWait("确定清空所有已完成的待办？"))return;LSset("g8_todo",LS("g8_todo",[]).filter(x=>!x.done));refresh();}
 function todoAllDone(){LSset("g8_todo",LS("g8_todo",[]).map(t=>({...t,done:true})));toast("✅ 已全部标记完成");refresh();}
 function todoCyclePri(id){const L=LS("g8_todo",[]);const t=L.find(x=>x.id===id);if(!t)return;const i=TODO_PRI.indexOf(t.pri||'mid');t.pri=TODO_PRI[(i+1)%TODO_PRI.length];LSset("g8_todo",L);refresh();}
 function todoEdit(id){TODO_EDIT=id;refresh();setTimeout(()=>{const e=document.getElementById("todoEdit_"+id);if(e){e.focus();e.select();}},60);}
@@ -7280,7 +7287,7 @@ function ttEdit(d,p){const t=getTT();const cur=(t.grid[d]&&t.grid[d][p])||{};con
 }
 function ttSaveCell(d,p){const subj=document.getElementById("ttSubSel").value;const teacher=document.getElementById("ttTch").value.trim();const t=getTT();if(!t.grid[d])t.grid[d]={};if(subj==="空")t.grid[d][p]=null;else t.grid[d][p]={subj,teacher};LSset("g8_tt",t);document.getElementById("ttModal").classList.remove("show");toast("🗓 已保存");refresh();}
 function ttClearCell(d,p){const t=getTT();if(t.grid[d])t.grid[d][p]=null;LSset("g8_tt",t);document.getElementById("ttModal").classList.remove("show");refresh();}
-function ttReset(){if(!confirm("确定清空整张课程表？"))return;const d=ttDefault();LSset("g8_tt",d);TT_FOCUS=null;refresh();}
+async function ttReset(){if(!await cfmWait("确定清空整张课程表？"))return;const d=ttDefault();LSset("g8_tt",d);TT_FOCUS=null;refresh();}
 function ttCopyDay(){const t=getTT();const from=prompt("复制哪一天？（如：周一）",t.days[0]||"周一");if(!from||!t.grid[from]){alert("未找到该天");return;}const to=prompt("复制到哪一天？（如：周二）",t.days[1]||"周二");if(!to||!t.grid[to]){alert("未找到目标天");return;}t.grid[to]=JSON.parse(JSON.stringify(t.grid[from]));LSset("g8_tt",t);toast(`已复制 ${from} → ${to}`);refresh();}
 
 /* ---------- 作息时间表（数据来自 DATA.meta.sched，随《作息时间表》文件更新） ---------- */
