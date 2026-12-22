@@ -1520,7 +1520,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="a1477351";
+const BUILD="6c3be2e1";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -1763,7 +1763,7 @@ function LSset(k,v){
   if(k==="g8_pt"&&!PT_APPLYING&&typeof PARENT!=="undefined"&&!PARENT&&typeof PT_publish==="function")PT_publish();
 }
 function todayStr(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
-function download(name,text){const b=new Blob([text],{type:"application/json"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
+function download(name,text){const b=new Blob([text],{type:"application/json"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.style.display="none";document.body.appendChild(a);a.click();setTimeout(()=>{try{document.body.removeChild(a);}catch(e){}URL.revokeObjectURL(u);},120);}
 function esc(s){return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function seatedSet(){const st=seatData(),set=new Set();st.rows.forEach(r=>r.slice(1).forEach(n=>{if(n&&n!=="空座")set.add(n);}));st.front.forEach(n=>set.add(n));return set;}
 /* 点名应到名单：只按座位表实际在座的人计，空座位不计入总人数。
@@ -2185,7 +2185,7 @@ function boot(){
   /* 常驻定时刷新：后台标签页/家长查询页没必要跑，回前台时由上面的 visibilitychange 立即补齐。
      这样手机锁屏后不做无谓的 DOM 重建和本地读写，省电也更稳。 */
   if(!PARENT){
-    setInterval(()=>{if(!document.hidden)renderHeaderInfo();},60000);
+    setInterval(()=>{if(!document.hidden){renderHeaderInfo();if(typeof rdCheckDay==='function')rdCheckDay();}},60000);
     setInterval(()=>{if(!document.hidden)ovTick();},60000);              /* 首页「此刻」每分钟局部刷新（当前时段/下一节课） */
     setInterval(()=>{if(!document.hidden)weLiveTick();},60000);          /* 周末课表：仅节次变化时局部刷新，不打断操作 */
     setInterval(()=>{if(!document.hidden)SYNC_autoTick();},30000);       /* 看板自动课程预告：每 30 秒更新留言框（本节/下节切换及时） */
@@ -5186,7 +5186,7 @@ function hwExport(id){
   toast("📤 该次作业记录已导出");
 }
 async function hwDel(id){if(!await cfmWait("确定删除该作业记录？"))return;LSset("g8_hw",LS("g8_hw",[]).filter(x=>x.id!==id));refresh();}
-function hwAdd(){const date=document.getElementById("hwDate").value||todayStr();const subject=document.getElementById("hwSub").value;const content=document.getElementById("hwContent").value.trim();if(!content){cfmNotice("请填写作业内容");return;}const partMode=document.getElementById("audPart")&&document.getElementById("audPart").classList.contains("seg-on");const weakMode=HW_AUD_WEAK;const audience=((partMode||weakMode)&&HW_AUD&&HW_AUD.length)?HW_AUD.slice():null;const HW=LS("g8_hw",[]);HW.push({id:Date.now(),date,subject,content,due:"",done:[],audience});HW_AUD=null;HW_AUD_WEAK=false;LSset("g8_hw",HW);toast(audience?("📝 作业已添加 · 面向 "+audience.length+" 人"):"📝 作业已添加");refresh();}
+function hwAdd(){const date=document.getElementById("hwDate").value||todayStr();const subject=document.getElementById("hwSub").value;const content=document.getElementById("hwContent").value.trim();if(!content){cfmNotice("请填写作业内容");return;}const partMode=document.getElementById("audPart")&&document.getElementById("audPart").classList.contains("seg-on");const weakMode=HW_AUD_WEAK;const audience=((partMode||weakMode)&&HW_AUD&&HW_AUD.length)?HW_AUD.slice():null;const HW=LS("g8_hw",[]);HW.push({id:Date.now()+Math.floor(Math.random()*1e6),date,subject,content,due:"",done:[],audience});HW_AUD=null;HW_AUD_WEAK=false;LSset("g8_hw",HW);toast(audience?("📝 作业已添加 · 面向 "+audience.length+" 人"):"📝 作业已添加");refresh();}
 /* 记交作业：局部更新单条，不整页重建（消除抖动） */
 function hwToggleLocal(id,name){
   const HW=LS("g8_hw",[]), it=HW.find(x=>x.id===id);if(!it)return;
@@ -5416,7 +5416,7 @@ function exportJsonBackup(){
     memo:LS("g8_memo",[]),todo:LS("g8_todo",[]),tt:getTT(),
     seat:LS("g8_seat",null),seatBz:LS("g8_seat_bz",false),seatMirror:LS("g8_seat_mirror",false),
     sched:LS("g8_sched",null),pbind:LS("g8_pbind",null),read:LS("g8_read",{})};
-  download(`高三${d._cls}班_数据备份_${todayStr()}.json`,JSON.stringify(d,null,2));
+  download(`高三${d._cls}班_数据备份_${todayStr()}.json`,JSON.stringify(d,null,2));pubToast("✅ 数据备份 JSON 已下载",true);
 }
 /* 导入 JSON 备份：先确认再逐键覆盖，导入后 reload 让启动逻辑重建内存态。
    旧版(_v 缺失)备份只含 10 类业务数据，按老逻辑导入不报错。 */
@@ -5641,7 +5641,7 @@ function praiseAdd(){
   const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:v,reason:"表扬",source:"praise"});
   LSset("g8_pt",PT);refresh();
 }
-function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){cfmNotice("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now(),name,delta,reason});LSset("g8_pt",PT);refresh();}
+function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){cfmNotice("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason});LSset("g8_pt",PT);refresh();}
 function ptDel(id){PT_markDel(id);LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==id));refresh();}
 
 /* ---------- 谈心谈话记录 ---------- */
@@ -6350,7 +6350,7 @@ function recExport(id){
   xlsxDownload(`抽背_${it.date}_${it.subject}.xlsx`,[{name:"抽背记录",rows}]);
   toast("📤 该次抽背记录已导出");
 }
-function recAdd(){const date=document.getElementById("recDate").value||todayStr();const subject=document.getElementById("recSub").value;const content=document.getElementById("recContent").value.trim();if(!content){cfmNotice("请填写抽背内容");return;}const partMode=document.getElementById("recAudPart")&&document.getElementById("recAudPart").classList.contains("seg-on");const weakMode=REC_AUD_WEAK;const audience=((partMode||weakMode)&&REC_AUD&&REC_AUD.length)?REC_AUD.slice():null;const REC=LS("g8_recite",[]);REC.push({id:Date.now(),date,subject,content,done:[],audience});REC_AUD=null;REC_AUD_WEAK=false;LSset("g8_recite",REC);toast(audience?("📚 抽背已添加 · 面向 "+audience.length+" 人"):"📚 抽背已添加");refresh();}
+function recAdd(){const date=document.getElementById("recDate").value||todayStr();const subject=document.getElementById("recSub").value;const content=document.getElementById("recContent").value.trim();if(!content){cfmNotice("请填写抽背内容");return;}const partMode=document.getElementById("recAudPart")&&document.getElementById("recAudPart").classList.contains("seg-on");const weakMode=REC_AUD_WEAK;const audience=((partMode||weakMode)&&REC_AUD&&REC_AUD.length)?REC_AUD.slice():null;const REC=LS("g8_recite",[]);REC.push({id:Date.now()+Math.floor(Math.random()*1e6),date,subject,content,done:[],audience});REC_AUD=null;REC_AUD_WEAK=false;LSset("g8_recite",REC);toast(audience?("📚 抽背已添加 · 面向 "+audience.length+" 人"):"📚 抽背已添加");refresh();}
 function recToggle(id,name){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=it.done||[];const i=it.done.indexOf(name);if(i>=0)it.done.splice(i,1);else it.done.push(name);LSset("g8_recite",REC);refresh();}
 function recAllDone(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=recAudList(it).slice();LSset("g8_recite",REC);toast("✅ 已全部标记已背");refresh();}
 function recClear(id){const REC=LS("g8_recite",[]);const it=REC.find(x=>x.id===id);if(!it)return;it.done=[];LSset("g8_recite",REC);toast("🧹 已全部标记未背");refresh();}
@@ -6541,7 +6541,7 @@ function randClose(){const mask=document.getElementById("randMask");clearInterva
    展示板常驻页面顶部；点「全屏展示」进投屏层（展板+控制按钮+紧凑点选条，节约地方）。
    同步：复用看板口令，早读专用 topic=口令+"_rd"，发全量名单(retain)，多端展板秒同步；
         收到远端只更新展板/点选高亮、不重复记积分（积分只在操作端记），用 sender 标识防回环。 */
-let RD_DATE=todayStr();
+let RD_DATE=todayStr(), RD_TODAY=RD_DATE, RD_DATE_PINNED=false;  /* 跨天检测：记住加载日；用户手动选日期后 pin 住不再自动跳 */
 let RD_SEARCH="";
 let RD_SENDER="rd"+Date.now()+Math.floor(Math.random()*1e6);  /* 本端标识，防自己发的消息回环 */
 let RD_LAST_SYNC=0;                                            /* 最近一次远端同步时间戳 */
@@ -6869,7 +6869,20 @@ function rdBoardHTML(){
   </div>`;
 }
 function rdOnSearch(v){RD_SEARCH=v;const p=document.getElementById("rdPick");if(p)p.innerHTML=rdPickHTML();const s=document.getElementById("rdSearch");if(s)s.value=v;}
-function rdSetDate(v){if(!v)return;RD_DATE=v;refresh();RD_syncBadge();}
+function rdSetDate(v){if(!v)return;RD_DATE=v;RD_DATE_PINNED=true;refresh();RD_syncBadge();}
+/* 跨天自愈：一体机晚上不关、次日早读直接点，RD_DATE 会停在昨天。每分钟检查一次：
+   若浏览器日期从加载日跨到新一天，且用户没手动 pin 过日期、当前仍停在旧日，则自动切到今天。 */
+function rdCheckDay(){
+  const t=todayStr();
+  if(t===RD_TODAY)return false;
+  const oldDay=RD_TODAY; RD_TODAY=t;
+  if(RD_DATE_PINNED||RD_DATE!==oldDay)return false;   /* 用户手动选过、或当前已不在旧日 → 不打扰 */
+  RD_DATE=t;
+  if(CUR==="rd")refresh();
+  RD_syncBadge();
+  return true;
+}
+
 /* 顶栏日期改为早读倒计时：按作息 TT_TIMES 早读 06:40~07:50（早1开始→早2结束）。
    早读前=距早读开始，早读中=距下课（剩≤60秒标红），结束后=早读已结束；只改 #rdmDate 文本不重建页面 */
 let RD_CD_T=null;
