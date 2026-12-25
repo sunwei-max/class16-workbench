@@ -100,7 +100,7 @@ td{padding:7px 7px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
 .tg-tbl th,.tg-tbl td{padding:7px 5px}
 .tg-tbl th:first-child,.tg-tbl td:first-child{padding-left:2px}
 .tg-tbl .tg-act{white-space:nowrap}
-.tg-btn{display:inline-block;border:1.5px solid var(--c1);background:var(--c1);color:#fff;border-radius:7px;padding:4px 7px;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;font-family:inherit;white-space:nowrap}
+.tg-btn{display:inline-block;border:1.5px solid var(--c1);background:var(--c1);color:#fff;border-radius:7px;padding:5px 9px;min-height:30px;font-size:12px;font-weight:700;line-height:1.2;cursor:pointer;font-family:inherit;white-space:nowrap}
 .tg-btn.ghost{background:#fff;color:var(--c1);margin-left:4px}
 .tg-btn:active{opacity:.75}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -1531,7 +1531,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="19a6a76c";
+const BUILD="4625530d";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -1768,7 +1768,12 @@ function prevExam(){const exs=EXAMS(),i=exs.indexOf(CUR_EXAM);return i>0?exs[i-1
 /* ---------- 本地存储（作业/积分/点名/培优备注记录/谈心） ---------- */
 function LS(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function LSset(k,v){
-  localStorage.setItem(k,JSON.stringify(v));
+  try{localStorage.setItem(k,JSON.stringify(v));}
+  catch(e){
+    /* 存储配额满 / iOS 隐私模式禁用：降级为内存态不中断操作链，给可见提示（toast 已全局关闭） */
+    if(typeof pubToast==="function")pubToast("⚠ 本机存储写入失败（空间已满或隐私模式），请先导出备份",false);
+    return;
+  }
   /* 积分流水写入即自动同步到云端/手机（早读±2、作业表扬批评、手动加减分全覆盖）；
      接收远端消息时由 PT_APPLYING 抑制回环。延迟发布合并连续写入。 */
   if(k==="g8_pt"&&!PT_APPLYING&&typeof PARENT!=="undefined"&&!PARENT&&typeof PT_publish==="function")PT_publish();
@@ -5441,26 +5446,35 @@ function exportTimetable(){const t=getTT();const fmt=m=>String(Math.floor(m/60))
 /* 导出 JSON 备份：日常业务数据 + 本机偏好/布局（座位含性别、住校生、视角、作息、家长绑定）。
    云端已发布数据(课表/座位/作息)本来可拉取，但本机未发布的改动和偏好只能靠此备份迁移。 */
 function exportJsonBackup(){
-  const d={_v:2,_cls:CLS||16,_ts:Date.now(),
+  const d={_v:3,_cls:CLS||16,_ts:Date.now(),
     hw:LS("g8_hw",[]),pt:LS("g8_pt",[]),roll:LS("g8_roll",{}),py:LS("g8_py",{}),
     chat:LS("g8_chat",[]),disc:LS("g8_disc",[]),recite:LS("g8_recite",[]),
     memo:LS("g8_memo",[]),todo:LS("g8_todo",[]),tt:getTT(),
     seat:LS("g8_seat",null),seatBz:LS("g8_seat_bz",false),seatMirror:LS("g8_seat_mirror",false),
-    sched:LS("g8_sched",null),pbind:LS("g8_pbind",null),read:LS("g8_read",{})};
+    sched:LS("g8_sched",null),pbind:LS("g8_pbind",null),read:LS("g8_read",{}),
+    /* 同步状态一并备份：否则恢复后旧 retain 可能复活已删积分/覆盖早读新点名 */
+    ptDels:PT_dels(),readClk:RD_clk(),ptRev:PT_REV};
   download(`高三${d._cls}班_数据备份_${todayStr()}.json`,JSON.stringify(d,null,2));pubToast("✅ 数据备份 JSON 已下载",true);
 }
 /* 导入 JSON 备份：先确认再逐键覆盖，导入后 reload 让启动逻辑重建内存态。
-   旧版(_v 缺失)备份只含 10 类业务数据，按老逻辑导入不报错。 */
+   旧版(_v 缺失/2)备份只含业务数据，按老逻辑导入不报错；字段类型不符直接跳过，防损坏文件把页面写崩。 */
 async function importBackup(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{try{
     const d=JSON.parse(r.result);
-    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"]].filter(([k])=>d[k]!=null);
+    const TYPES={hw:'array',pt:'array',roll:'object',py:'object',chat:'array',disc:'array',recite:'array',memo:'array',todo:'array',tt:'object',seat:'object',seatBz:'boolean',seatMirror:'boolean',sched:'object',pbind:'object',read:'object',ptDels:'array',readClk:'number',ptRev:'number'};
+    const okType=(v,t)=>t==='array'?Array.isArray(v):t==='object'?(v&&typeof v==='object'&&!Array.isArray(v)):typeof v===t;
+    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"],["ptDels","积分删除记录"],["readClk","早读时钟"],["ptRev","积分同步版本"]].filter(([k])=>d[k]!=null&&okType(d[k],TYPES[k]));
     if(!names.length)throw 0;
     if(!await cfmWait(`用该备份覆盖本机数据？将恢复：${names.map(x=>x[1]).join("、")}。\n当前这些数据会被替换，请先确认已保存现有内容。`)){inp.value="";return;}
-    const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind",read:"g8_read"};
-    names.forEach(([k])=>LSset(map[k],d[k]));
-    toast(`📦 已恢复 ${names.length} 类数据`);setTimeout(()=>location.reload(),300);
+    const map={hw:"g8_hw",pt:"g8_pt",roll:"g8_roll",py:"g8_py",chat:"g8_chat",disc:"g8_disc",recite:"g8_recite",memo:"g8_memo",todo:"g8_todo",tt:"g8_tt",seat:"g8_seat",seatBz:"g8_seat_bz",seatMirror:"g8_seat_mirror",sched:"g8_sched",pbind:"g8_pbind",read:"g8_read",ptDels:"g8_pt_dels",readClk:"g8_read_clk"};
+    /* 恢复期间抑制 PT_publish：导入的是本机快照，不自动覆盖其他设备上的实时积分 */
+    PT_APPLYING=true;
+    try{names.forEach(([k])=>LSset(map[k],d[k]));}
+    finally{PT_APPLYING=false;}
+    if(d.readClk!=null&&okType(d.readClk,'number'))RD_CLK=Number(d.readClk)||0;
+    if(d.ptRev!=null&&okType(d.ptRev,'number'))PT_REV=Number(d.ptRev)||0;
+    toast(`📦 已恢复 ${names.length} 类数据`);pubToast("✅ 备份已恢复，即将刷新",true);setTimeout(()=>location.reload(),300);
   }catch(e){cfmNotice("导入失败：文件格式错误");}inp.value="";};
   r.readAsText(f);
 }
@@ -6629,6 +6643,8 @@ function RD_openConn(cn){
       if(t===2){cn.waitingPong=0;ws.send(RD_subPacket());cn.ready=true;RD_syncBadge();
         /* 待发队列延后 600ms：先让刚订阅到的 retain 合并进本机，避免拿缺数据的本机快照覆盖别端/别的 broker */
         if(RD_pubOnReady&&!RD_pubTimer){RD_pubTimer=setTimeout(function(){RD_pubTimer=null;if(RD_pubOnReady){RD_pubOnReady=false;RD_publish();}},600);}
+        /* 积分离线待发队列：与 RD 同样延后 600ms 先合并 retain，再补发本机离线期间的流水 */
+        if(PT_pubOnReady&&!PT_pubTimer){PT_pubTimer=setTimeout(function(){PT_pubTimer=null;if(PT_pubOnReady)PT_publishNow();},600);}
       }
       else if(t===13){cn.waitingPong=0;}   /* PINGRESP：线路活着 */
       else if(t===3){try{var p=SYNC_parsePublish(buf);
@@ -7062,39 +7078,46 @@ function rdSyncNow(){
    复用早读的 MQTT 双线路连接与 PT_MQTT_TOPIC；全量流水 + 删除墓碑按 id 合并，rev 取最大，
    sender 防回环、PT_APPLYING 抑制 LSset 拦截。家长版不连（见 boot 的 PARENT 守卫）。 */
 let PT_APPLYING=false;                       /* 接收远端时抑制 LSset→PT_publish 回环 */
-let PT_REV=0;                                /* 最近一次流水版本号(ms) */
+let PT_REV=0;                                /* 本端最新积分版本号(单调，兼容旧端 rev 比较) */
+let PT_pubOnReady=false;                     /* 离线时待发标记：连上后自动补发，不丢离线操作 */
 function PT_dels(){return LS("g8_pt_dels",[]);}
 function PT_markDel(id){const d=PT_dels();if(d.indexOf(id)<0)d.push(id);LSset("g8_pt_dels",d.slice(-300));}
 function PT_fullRev(){const PT=LS("g8_pt",[]);let r=PT_REV;PT.forEach(e=>{if(e.t&&e.t>r)r=e.t;});return r;}
-/* 发布全量流水：items=当前流水(每条含 t 时间戳)，dels=删除墓碑，rev=最大版本。LSset 拦截触发，节流合并。 */
+/* 发布全量流水：items=当前流水(每条含 t 时间戳)，dels=删除墓碑，rev=单调版本。LSset 拦截触发，节流合并。 */
 let PT_pubTimer=null;
+function PT_publishNow(){
+  if(!RD_anyReady()){PT_pubOnReady=true;RD_mqttConnect();return false;}
+  const PT=LS("g8_pt",[]);
+  const rev=Math.max(Date.now(),PT_REV+1);PT_REV=rev;
+  const payload={app:"pt",v:1,sender:RD_SENDER,rev:rev,items:PT,dels:PT_dels()};
+  const pkt=SYNC_P(payload,true,PT_MQTT_TOPIC);
+  RD_conns.forEach(cn=>{if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);}catch(e){}}});
+  PT_pubOnReady=false;
+  return true;
+}
 function PT_publish(){
   if(PT_APPLYING)return false;
   clearTimeout(PT_pubTimer);
-  PT_pubTimer=setTimeout(()=>{
-    if(!RD_anyReady()){RD_mqttConnect();return;}
-    const PT=LS("g8_pt",[]);
-    const rev=Date.now();PT_REV=rev;
-    const payload={app:"pt",v:1,sender:RD_SENDER,rev:rev,items:PT,dels:PT_dels()};
-    const pkt=SYNC_P(payload,true,PT_MQTT_TOPIC);let n=0;
-    RD_conns.forEach(cn=>{if(cn.ready&&cn.ws&&cn.ws.readyState===1){try{cn.ws.send(pkt);n++;}catch(e){}}});
-  },120);   /* 120ms 节流：一次操作内的多次写入合并成一条 */
+  PT_pubTimer=setTimeout(()=>{PT_pubTimer=null;PT_publishNow();},120);   /* 120ms 节流：一次操作内的多次写入合并成一条 */
   return true;
 }
-/* 接收积分流水：按 id 合并(本地保留 + 远端新增) + 应用删除墓碑；仅 rev 更新时应用，防旧消息覆盖。 */
+/* 接收积分流水：墓碑并集 + 按 id 幂等合并(本地保留 + 远端新增)。
+   不再用 o.rev<=PT_REV 丢弃整条消息：手机/电脑时钟不同步时，慢端流水的 rev 会小于快端 PT_REV，
+   按 rev 丢弃会导致慢端加分永远同步不到快端；墓碑并集已能防旧 retain 复活，合并本身幂等。 */
 function PT_onSyncMsg(o){
   if(!o||o.app!=="pt"||o.sender===RD_SENDER)return;      /* 忽略自己发的 */
-  if(!(o.rev>PT_REV)||!Array.isArray(o.items))return;    /* 旧版本忽略 */
+  if(!Array.isArray(o.items))return;
   const remoteDels=Array.isArray(o.dels)?o.dels:[];
+  const delSet={},allDels=[];
+  PT_dels().concat(remoteDels).forEach(id=>{if(id!=null&&!delSet[id]){delSet[id]=1;allDels.push(id);}});
+  const dels=allDels.slice(-300);
   const local=LS("g8_pt",[]);
-  const delSet={};remoteDels.forEach(id=>delSet[id]=1);
-  /* 本地流水：删掉远端墓碑命中的；远端流水：仅补本地没有的 id；两条都按 t 排序稳定 */
   const keep=local.filter(e=>!delSet[e.id]);
   const have={};keep.forEach(e=>have[e.id]=1);
-  const add=(o.items||[]).filter(e=>!have[e.id]&&!delSet[e.id]);
+  const add=o.items.filter(e=>e&&e.id!=null&&!have[e.id]&&!delSet[e.id]);
   const merged=keep.concat(add);
   PT_APPLYING=true;
-  try{LSset("g8_pt",merged);LSset("g8_pt_dels",remoteDels.slice(-300));PT_REV=o.rev;}
+  try{LSset("g8_pt",merged);LSset("g8_pt_dels",dels);PT_REV=Math.max(PT_REV,Number(o.rev)||0);}
   finally{PT_APPLYING=false;}
   RD_LAST_SYNC=Date.now();
   /* 刷新积分页/早读徽章（若当前开着）；不重建整页其它部分 */
