@@ -721,6 +721,26 @@ body.view-sc .hs-table thead .hs-rk,body.view-sc .hs-table thead .hs-name{z-inde
 .duty-nm-warn{background:#fff3cd;color:#92400e;border-radius:5px;padding:1px 3px}
 .duty-notes{margin:4px 0 0;padding-left:20px;color:#475569;font-size:12.5px;line-height:1.9}
 .duty-notes li{margin:0}
+/* 值日表：本机可编辑 + 今日已扫打卡 + 首页「此刻」今日值日摘要 */
+.duty-today{background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:10px 0}
+.duty-today-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-weight:800;font-size:14px}
+.duty-today-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed #e2e8f0;font-size:13px;flex-wrap:wrap}
+.duty-today-row .dt-nm{flex:1;min-width:0;color:#334155}
+.duty-today-row .dt-done{min-width:60px;min-height:34px;padding:4px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff;color:#64748b;font-size:12px;font-weight:800;cursor:pointer}
+.duty-today-row .dt-done.on{background:#dcfce7;border-color:#22c55e;color:#15803d}
+.duty-tbl tbody tr.today{background:#f0f9ff}
+.duty-tbl tbody tr.today th{background:#dbeafe;color:#1d4ed8}
+.duty-cell-edit{cursor:pointer}
+.duty-cell-edit:hover{background:#eef2ff}
+.duty-tbl .dt-ok{color:#16a34a;font-weight:900;margin-right:2px}
+.now-duty{margin-top:8px;padding:7px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-size:12.5px;color:#475569;line-height:1.55;cursor:pointer}
+.now-duty b{color:#1e293b}
+.now-duty .ok{color:#16a34a;font-weight:800}
+/* 随机点名：按座区/性别/目标生筛选 + 一次抽 1~3 人 */
+.rand-cond{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 8px;text-align:left}
+.rand-cond label{font-size:12px;font-weight:800;color:#475569;display:flex;flex-direction:column;gap:4px}
+.rand-cond select{min-height:36px;font-size:13px}
+#randName.multi{font-size:38px;letter-spacing:2px;text-align:center;padding:0 16px;line-height:1.35}
 .zx-grp{display:flex;align-items:stretch;margin:8px 0;border:1px solid #eef0f4;border-radius:12px;overflow:hidden;background:#fff}
 .zx-pr{writing-mode:horizontal-tb;flex:0 0 54px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff;
   background:linear-gradient(160deg,var(--c1),var(--c2));text-align:center;padding:6px}
@@ -1557,7 +1577,7 @@ try{const _imp=LS("g16_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exa
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="a0009d63";
+const BUILD="84ead810";
 const CLS="高三16班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": true, "repo": "sunwei-max/class16-workbench-data", "branch": "main", "token": "~x000342690f074857335e0a5d2d19510e153b645c065241733e24615c245b020e3621000353095105", "obk": "gk26", "keys": {"seat16": "seat16", "seat8": "seat8", "sched": "sched", "tt8": "tt8", "tt16": "tt16"}};
@@ -3262,6 +3282,7 @@ function ovNowHTML(){
       <div class="now-box"><small>${clab}</small><b>${es(curCls)}</b><span>${es(nxtCls)}</span></div>
     </div>
     <div class="now-links">${links}<a onclick="go('todo')">✅ 待办 ${todos}${todoDue?' · ⚠'+todoDue+'到期':''}</a><a onclick="go('hw')">📝 作业 ${hw}</a></div>
+    ${typeof dutyTodayLine==="function"?dutyTodayLine():""}
   </div>`;
 }
 function ovTick(){if(CUR!=="ov")return;const el=document.getElementById("nowCard");if(el)el.outerHTML=ovNowHTML();}
@@ -5507,6 +5528,7 @@ function exportJsonBackup(){
     memo:LS("g16_memo",[]),todo:LS("g16_todo",[]),tt:getTT(),
     seat:LS("g16_seat",null),seatBz:LS("g16_seat_bz",false),seatMirror:LS("g16_seat_mirror",false),
     sched:LS("g16_sched",null),pbind:LS("g16_pbind",null),read:LS("g16_read",{}),
+    dutyOv:LS("g16_duty_ov",{}),
     /* 同步状态一并备份：否则恢复后旧 retain 可能复活已删积分/覆盖早读新点名 */
     ptDels:PT_dels(),readClk:RD_clk(),ptRev:PT_REV};
   download(`高三${d._cls}班_数据备份_${todayStr()}.json`,JSON.stringify(d,null,2));pubToast("✅ 数据备份 JSON 已下载",true);
@@ -5517,12 +5539,12 @@ async function importBackup(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{try{
     const d=JSON.parse(r.result);
-    const TYPES={hw:'array',pt:'array',roll:'object',py:'object',chat:'array',disc:'array',recite:'array',memo:'array',todo:'array',tt:'object',seat:'object',seatBz:'boolean',seatMirror:'boolean',sched:'object',pbind:'object',read:'object',ptDels:'array',readClk:'number',ptRev:'number'};
+    const TYPES={hw:'array',pt:'array',roll:'object',py:'object',chat:'array',disc:'array',recite:'array',memo:'array',todo:'array',tt:'object',seat:'object',seatBz:'boolean',seatMirror:'boolean',sched:'object',pbind:'object',read:'object',dutyOv:'object',ptDels:'array',readClk:'number',ptRev:'number'};
     const okType=(v,t)=>t==='array'?Array.isArray(v):t==='object'?(v&&typeof v==='object'&&!Array.isArray(v)):typeof v===t;
-    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"],["ptDels","积分删除记录"],["readClk","早读时钟"],["ptRev","积分同步版本"]].filter(([k])=>d[k]!=null&&okType(d[k],TYPES[k]));
+    const names=[["hw","作业"],["pt","积分"],["roll","点名"],["py","培优"],["chat","谈心"],["disc","违纪"],["recite","抽背"],["memo","备忘录"],["todo","待办"],["tt","课表"],["seat","座位"],["seatBz","住校生标记"],["seatMirror","座位视角"],["sched","作息"],["pbind","家长绑定"],["read","早读之星"],["dutyOv","值日调整"],["ptDels","积分删除记录"],["readClk","早读时钟"],["ptRev","积分同步版本"]].filter(([k])=>d[k]!=null&&okType(d[k],TYPES[k]));
     if(!names.length)throw 0;
     if(!await cfmWait(`用该备份覆盖本机数据？将恢复：${names.map(x=>x[1]).join("、")}。\n当前这些数据会被替换，请先确认已保存现有内容。`)){inp.value="";return;}
-    const map={hw:"g16_hw",pt:"g16_pt",roll:"g16_roll",py:"g16_py",chat:"g16_chat",disc:"g16_disc",recite:"g16_recite",memo:"g16_memo",todo:"g16_todo",tt:"g16_tt",seat:"g16_seat",seatBz:"g16_seat_bz",seatMirror:"g16_seat_mirror",sched:"g16_sched",pbind:"g16_pbind",read:"g16_read",ptDels:"g16_pt_dels",readClk:"g16_read_clk"};
+    const map={hw:"g16_hw",pt:"g16_pt",roll:"g16_roll",py:"g16_py",chat:"g16_chat",disc:"g16_disc",recite:"g16_recite",memo:"g16_memo",todo:"g16_todo",tt:"g16_tt",seat:"g16_seat",seatBz:"g16_seat_bz",seatMirror:"g16_seat_mirror",sched:"g16_sched",pbind:"g16_pbind",read:"g16_read",dutyOv:"g16_duty_ov",ptDels:"g16_pt_dels",readClk:"g16_read_clk"};
     /* 恢复期间抑制 PT_publish：导入的是本机快照，不自动覆盖其他设备上的实时积分 */
     PT_APPLYING=true;
     try{names.forEach(([k])=>LSset(map[k],d[k]));}
@@ -6599,19 +6621,51 @@ function todoEditSave(id){const e=document.getElementById("todoEdit_"+id),de=doc
 function todoEditBlur(id){setTimeout(()=>{const row=document.querySelector('.todo-item[data-todo="'+id+'"]');if(row&&row.contains(document.activeElement))return;if(TODO_EDIT===id)todoEditSave(id);},80);}
 function todoEditCancel(id){TODO_EDIT=null;refresh();}
 
-/* ---------- 随机点名（老虎机动画抽取，可设不重复，本轮已抽名单） ---------- */
+/* ---------- 随机点名（按座区/性别/目标生筛选，可设不重复，一次抽 1~3 人） ---------- */
 let RAND_DRAWN=new Set(); let RAND_NOREP=true;
+let RAND_COND={zone:"all",sex:"all",tgt:"all",num:1};
+const RAND_ZONES=[["all","全部座区"],["left","左区 1-3列"],["center","中区 4-6列"],["right","右区 7-9列"],["front","前排 1-2排"],["mid","中排 3-5排"],["back","后排 6-7排"],["podium","讲台前座"]];
+function randPool(){
+  const st=seatData(),pos={};
+  st.rows.forEach((r,ri)=>r.slice(1).forEach((n,ci)=>{if(n&&n!=="空座")pos[n]={row:ri,col:ci+1};}));
+  st.front.forEach(n=>pos[n]={row:-1,col:0});
+  const tgtSet=new Set(tgtBase().map(x=>typeof x==="string"?x:x.n));
+  const z=RAND_COND.zone;
+  return roster().filter(n=>{
+    const p=pos[n]||{row:99,col:0};
+    if(z==="left"&&!(p.col>=1&&p.col<=3))return false;
+    if(z==="center"&&!(p.col>=4&&p.col<=6))return false;
+    if(z==="right"&&!(p.col>=7&&p.col<=9))return false;
+    if(z==="front"&&!(p.row>=5))return false;
+    if(z==="mid"&&!(p.row>=2&&p.row<=4))return false;
+    if(z==="back"&&!(p.row>=0&&p.row<=1))return false;
+    if(z==="podium"&&p.row!==-1)return false;
+    if(RAND_COND.sex!=="all"&&genderOf(n)!==RAND_COND.sex)return false;
+    if(RAND_COND.tgt==="yes"&&!tgtSet.has(n))return false;
+    if(RAND_COND.tgt==="no"&&tgtSet.has(n))return false;
+    return true;
+  });
+}
+function randSetCond(k,v){RAND_COND[k]=(k==="num"?Math.max(1,Math.min(3,parseInt(v,10)||1)):v);refresh();}
 function vRandomRoll(){
-  const names=roster();
+  const names=roster(),pool=randPool();
+  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("");
   let h=`<div class="card" style="text-align:center;padding:22px 14px">
     <div style="font-size:22px;margin-bottom:4px">🎲</div>
     <div style="font-size:15px;font-weight:800;margin-bottom:4px">随机点名</div>
-    <div style="font-size:13px;color:var(--mut);margin-bottom:16px">点下方按钮随机抽取一名同学，可做抽检 / 提问 / 点名</div>
+    <div style="font-size:13px;color:var(--mut);margin-bottom:6px">可按座区 / 性别 / 目标生筛后再抽，支持一次抽 1~3 人</div>
+    <div class="rand-cond">
+      <label>座区<select class="sel" onchange="randSetCond('zone',this.value)">${opt(RAND_ZONES,RAND_COND.zone)}</select></label>
+      <label>性别<select class="sel" onchange="randSetCond('sex',this.value)">${opt([["all","不限"],["f","女"],["m","男"]],RAND_COND.sex)}</select></label>
+      <label>目标生<select class="sel" onchange="randSetCond('tgt',this.value)">${opt([["all","全部"],["yes","仅目标生"],["no","非目标生"]],RAND_COND.tgt)}</select></label>
+      <label>一次抽取<select class="sel" onchange="randSetCond('num',this.value)">${opt([["1","1 人"],["2","2 人"],["3","3 人"]],String(RAND_COND.num))}</select></label>
+    </div>
+    <div class="note" style="margin:0 0 12px">符合条件 <b style="color:var(--c1)">${pool.length}</b> 人${RAND_NOREP?' · 其中本轮未抽 '+pool.filter(n=>!RAND_DRAWN.has(n)).length+' 人':''} · 全班 ${names.length} 人</div>
     <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800;font-size:18px;min-height:62px;width:100%" onclick="randDraw()">🎲 开始随机点名</button>
     <div style="margin-top:14px;display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px">
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="randNoRep" ${RAND_NOREP?"checked":""} onchange="RAND_NOREP=this.checked;RAND_DRAWN.clear();refresh()" style="accent-color:var(--c1)"> 不重复（抽过的本轮不再抽）</label>
     </div>
-    <div style="margin-top:10px;font-size:13px;color:var(--mut)">本轮已抽 <b style="color:var(--c1)">${RAND_DRAWN.size}</b> 人 · 共 ${names.length} 人</div>
+    <div style="margin-top:10px;font-size:13px;color:var(--mut)">本轮已抽 <b style="color:var(--c1)">${RAND_DRAWN.size}</b> 人次</div>
   </div>`;
   if(RAND_DRAWN.size){
     h+=`<div class="card"><h3>📋 本轮已抽名单</h3><div class="rand-list" style="display:flex;flex-wrap:wrap;gap:6px">`;
@@ -6624,23 +6678,27 @@ function vRandomRoll(){
 function randDraw(){
   const mask0=document.getElementById("randMask");
   if(mask0&&mask0.classList.contains("show")&&mask0._stop)return;   /* 防重入：滚动中再点会叠加 interval 并抽出两人 */
-  const names=roster();
-  let pool=names;
+  const num=Math.max(1,Math.min(3,RAND_COND.num||1));
+  let pool=randPool();
+  if(!pool.length){cfmNotice("当前筛选条件下没有可抽的学生，请放宽条件");return;}
   if(RAND_NOREP){
-    pool=names.filter(n=>!RAND_DRAWN.has(n));
-    if(!pool.length){RAND_DRAWN.clear();pool=names;toast("🔄 已全部抽完，开始新的一轮");}
+    pool=pool.filter(n=>!RAND_DRAWN.has(n));
+    if(!pool.length){RAND_DRAWN.clear();pool=randPool();toast("🔄 已全部抽完，开始新的一轮");}
+    if(pool.length<num){cfmNotice(`当前只剩 ${pool.length} 人未抽，少于要抽的 ${num} 人`);return;}
   }
   const mask=document.getElementById("randMask");
   const nmEl=document.getElementById("randName");
   const subEl=document.getElementById("randSub");
-  mask.classList.add("show");nmEl.classList.remove("pop");subEl.textContent="随机抽取中…";
+  mask.classList.add("show");nmEl.classList.remove("pop","multi");subEl.textContent="随机抽取中…";
   let tick=setInterval(()=>{nmEl.textContent=pool[Math.floor(Math.random()*pool.length)];},60);
   const stop=setTimeout(()=>{
     clearInterval(tick);
-    const pick=pool[Math.floor(Math.random()*pool.length)];
-    nmEl.textContent=pick;nmEl.classList.add("pop");
-    subEl.textContent=`已抽到 ${RAND_DRAWN.size+1} 人次`;
-    RAND_DRAWN.add(pick);
+    const cp=pool.slice(),picks=[];
+    for(let i=0;i<num&&cp.length;i++){const j=Math.floor(Math.random()*cp.length);picks.push(cp.splice(j,1)[0]);}
+    nmEl.textContent=picks.join("、");if(picks.length>1)nmEl.classList.add("multi");
+    nmEl.classList.add("pop");
+    subEl.textContent=`已抽到 ${RAND_DRAWN.size+picks.length} 人次`;
+    picks.forEach(n=>RAND_DRAWN.add(n));
     refresh();
   },1500);
   mask._tick=tick;mask._stop=stop;
@@ -7572,28 +7630,103 @@ async function ttCopyDay(){const t=getTT();const from=await cfmPrompt({title:'�
 
 /* ---------- 作息时间表（数据来自 DATA.meta.sched，随《作息时间表》文件更新） ---------- */
 let ZX_TIMER=null;
-/* ---------- 值日表（16班纸质值日表录入；仅教师端，数据来自构建注入 meta.duty）---------- */
-function vDuty(){
+/* ---------- 值日表（16班纸质值日表录入；本机覆盖层支持直接换人/已扫打卡）---------- */
+function dutyOv(){const o=LS("g16_duty_ov",{});return (o&&typeof o==="object"&&!Array.isArray(o))?o:{};}
+function dutyOvSave(o){LSset("g16_duty_ov",o);}
+function dutyDays(){const o=dutyOv();return Array.isArray(o.days)&&o.days.length?o.days:((DATA.meta&&DATA.meta.duty&&DATA.meta.duty.days)||[]);}
+function dutyTodayIdx(){return (new Date().getDay()+6)%7;}   /* 周一0 … 周日6 */
+function dutyDoneList(){const o=dutyOv(),dd=o.done||{};const a=dd[todayStr()];return Array.isArray(a)?a:[];}
+function dutyRefreshNow(){if(CUR==="ov")ovTick();}
+function dutyLocalRefresh(){
+  const tb=document.getElementById("dutyTodayBox");if(tb)tb.innerHTML=dutyTodayHTML();
+  const wrap=document.querySelector(".duty-wrap");if(wrap)wrap.innerHTML=dutyTableHTML();
+  const tool=document.getElementById("dutyTool");if(tool)tool.innerHTML=dutyToolHTML();
+  dutyRefreshNow();
+}
+function dutyTodayHTML(){
+  const d=DATA.meta&&DATA.meta.duty;if(!d||!d.days||!d.days.length)return "";
+  const row=dutyDays()[dutyTodayIdx()],done=dutyDoneList();
+  if(!row)return "";
+  const all=d.projects.length;
+  let h=`<div class="duty-today" id="dutyTodayBox"><div class="duty-today-hd"><span>🧹 今日值日 · ${esc(row.d)}</span><span style="font-size:12px;color:#64748b">已扫 <b style="color:#16a34a">${done.length}</b>/${all}</span></div>`;
+  d.projects.forEach((p,pi)=>{
+    const on=done.indexOf(pi)>=0;
+    h+=`<div class="duty-today-row"><span style="font-weight:800;color:#3730a3">${esc(p.short||p.name)}</span>`
+      +`<span class="dt-nm">${(row.names[pi]||[]).map(esc).join("、")||"（空）"}</span>`
+      +`<button class="dt-done${on?" on":""}" onclick="dutyToggleDone(${pi})">${on?"✓ 已扫":"○ 未扫"}</button></div>`;
+  });
+  h+=`</div>`;return h;
+}
+/* 首页「此刻」今日值日摘要：只显示项目+姓名+已扫进度，点击跳值日表 */
+function dutyTodayLine(){
+  if(typeof PARENT!=="undefined"&&PARENT)return "";
+  const d=DATA.meta&&DATA.meta.duty;if(!d||!d.days||!d.days.length)return "";
+  const row=dutyDays()[dutyTodayIdx()];if(!row)return "";
+  const done=dutyDoneList(),all=d.projects.length;
+  const segs=d.projects.map((p,pi)=>`${esc(p.short||p.name)} ${(row.names[pi]||[]).map(esc).join("、")||"—"}${done.indexOf(pi)>=0?' <span class="ok">✓</span>':""}`);
+  return `<div class="now-duty" onclick="go('duty')">🧹 今日值日（${esc(row.d)} · 已扫 ${done.length}/${all}）：${segs.join(" · ")}</div>`;
+}
+function dutyToggleDone(pi){
+  const o=dutyOv();if(!o.done||typeof o.done!=="object")o.done={};
+  const k=todayStr(),a=Array.isArray(o.done[k])?o.done[k].slice():[],i=a.indexOf(pi);
+  if(i>=0)a.splice(i,1);else a.push(pi);
+  o.done[k]=a;dutyOvSave(o);dutyLocalRefresh();
+}
+function dutyDoneAll(){
+  const o=dutyOv();if(!o.done||typeof o.done!=="object")o.done={};
   const d=DATA.meta&&DATA.meta.duty;
-  if(!d||!d.days||!d.days.length)return `<div class="card"><h3>🧹 值日表</h3><div class="empty">本班暂无值日表数据</div></div>`;
-  const rosterSet=new Set(roster());
-  const unv=new Set(d.unverified||[]);
+  o.done[todayStr()]=d?d.projects.map((_,i)=>i):[];
+  dutyOvSave(o);dutyLocalRefresh();
+}
+function dutyToolHTML(){
+  if(!dutyOv().days)return "";
+  return `<button class="sel" style="background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;min-height:36px;font-size:13px" onclick="dutyReset()">↺ 恢复纸质原表</button>`;
+}
+async function dutyEditCell(di,pi){
+  const d=DATA.meta&&DATA.meta.duty;if(!d)return;
+  const days=dutyDays(),row=days[di];if(!row)return;
+  const cur=(row.names[pi]||[]).join("、");
+  const v=await cfmPrompt({title:`${row.d} · ${d.projects[pi].short||d.projects[pi].name}`,
+    msg:"修改本项值日人员（多人用顿号或逗号分隔，留空清空）",input:cur});
+  if(v===null)return;
+  const names=String(v).split(/[、,，;；\s]+/).map(s=>s.trim()).filter(Boolean);
+  const o=dutyOv();
+  o.days=days.map(r=>({d:r.d,names:r.names.map(a=>a.slice())}));
+  o.days[di].names[pi]=names;
+  dutyOvSave(o);dutyLocalRefresh();
+}
+function dutyReset(){
+  cfmAsk({title:"恢复原始值日表",msg:"将撤销本机所有换人修改，恢复纸质表录入的原名单。今日「已扫」打卡保留。",icon:"↺",ok:"确认恢复"},()=>{
+    const o=dutyOv();delete o.days;dutyOvSave(o);dutyLocalRefresh();
+  });
+}
+function dutyTableHTML(){
+  const d=DATA.meta&&DATA.meta.duty;
+  const rosterSet=new Set(roster()),unv=new Set(d.unverified||[]),today=dutyTodayIdx(),done=dutyDoneList();
   const nm=n=>{
     const ok=rosterSet.has(n),warn=unv.has(n)||!ok;
     const label=warn?`<span title="未在花名册中找到，请核对纸质表">${esc(n)} ⚠</span>`:esc(n);
-    return `<span class="duty-nm${warn?" duty-nm-warn":""}" onclick="dutyJump('${esc(n)}')">${label}</span>`;
+    return `<span class="duty-nm${warn?" duty-nm-warn":""}" onclick="event.stopPropagation();dutyJump('${esc(n)}')">${label}</span>`;
   };
-  let h=`<div class="card"><h3>🧹 ${CLS} · 值日表</h3>
-    <div class="note" style="margin:4px 0 10px">点名字可跳到该生一生一档 · <b>⚠</b> 黄底=花名册未找到，请核对纸质表</div>
-    <div class="duty-wrap"><table class="duty-tbl"><thead><tr><th>项目</th>${d.projects.map(p=>`<th title="${esc(p.name)}">${esc(p.short||p.name)}${p.sub?`<div class="duty-sub">${esc(p.sub)}</div>`:""}</th>`).join("")}</tr></thead><tbody>`;
-  d.days.forEach(row=>{
-    h+=`<tr><th>${esc(row.d)}</th>`;
-    row.names.forEach(cell=>{h+=`<td>${cell.map(nm).join("")}</td>`;});
+  let h=`<table class="duty-tbl"><thead><tr><th>项目</th>${d.projects.map(p=>`<th title="${esc(p.name)}">${esc(p.short||p.name)}${p.sub?`<div class="duty-sub">${esc(p.sub)}</div>`:""}</th>`).join("")}</tr></thead><tbody>`;
+  dutyDays().forEach((row,di)=>{
+    h+=`<tr${di===today?' class="today"':''}><th>${esc(row.d)}</th>`;
+    row.names.forEach((cell,pi)=>{
+      h+=`<td class="duty-cell-edit" title="点击修改本格人员" onclick="dutyEditCell(${di},${pi})">${di===today&&done.indexOf(pi)>=0?'<span class="dt-ok">✓</span>':''}${cell.map(nm).join("")}</td>`;
+    });
     h+=`</tr>`;
   });
-  h+=`</tbody></table></div></div>`;
-  h+=`<div class="card"><h3>📌 值日备注</h3><ul class="duty-notes">${d.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>`;
-  return h;
+  return h+`</tbody></table>`;
+}
+function vDuty(){
+  const d=DATA.meta&&DATA.meta.duty;
+  if(!d||!d.days||!d.days.length)return `<div class="card"><h3>🧹 值日表</h3><div class="empty">本班暂无值日表数据</div></div>`;
+  return `<div class="card"><h3>🧹 ${CLS} · 值日表</h3>
+    ${dutyTodayHTML()}
+    <div class="note" style="margin:4px 0 10px">点单元格可换人 · 点名字跳一生一档 · <b>⚠</b> 黄底=花名册未找到，请核对纸质表</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><span id="dutyTool">${dutyToolHTML()}</span><button class="sel" style="background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;min-height:36px;font-size:13px" onclick="dutyDoneAll()">✅ 全部标记已扫</button></div>
+    <div class="duty-wrap">${dutyTableHTML()}</div></div>
+    <div class="card"><h3>📌 值日备注</h3><ul class="duty-notes">${d.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>`;
 }
 function dutyJump(n){
   if(!roster().includes(n)){toast("花名册未找到："+n+"（请先核对值日表姓名）");return;}
