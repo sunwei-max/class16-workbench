@@ -1,11 +1,26 @@
-// 高三8班工作台 Service Worker —— 缓存优先(秒开) + 版本更新自动重载 + 离线兜底
-const CACHE = 'g8-workbench-v1-8849bee3';
-const ASSETS = ['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./sw.js'];
+// 高三8班工作台 Service Worker —— 缓存优先(秒开) + 分层缓存 + 版本更新自动重载 + 离线兜底
+const CACHE = 'g8-workbench-v1-shell-4492ce4c';
+const ASSET = 'g8-workbench-v1-assets-v1';
+const SHELL = ['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./sw.js'];
+const ASSETS = ['./data-4492ce4c.js','./app-4492ce4c.js','./pdf-lib.js'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  /* 壳随 BUILD 更新；pdf-lib.js(551K) 与未变资源留在 ASSET 长期缓存，跨版本零下载 */
+  e.waitUntil((async () => {
+    const cs = await caches.open(CACHE), ca = await caches.open(ASSET);
+    await Promise.all([cs.addAll(SHELL), ...ASSETS.map(async u => { if (!(await ca.match(u))) await ca.add(u); })]);
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter(k => k.startsWith('g8-workbench-v1-shell-') && k !== CACHE).map(k => caches.delete(k)));
+    const ca = await caches.open(ASSET);
+    const keep = ASSETS.map(u => new URL(u, location.origin).href);
+    const reqs = await ca.keys();
+    await Promise.all(reqs.filter(r => !keep.includes(r.url)).map(r => ca.delete(r)));
+    await self.clients.claim();
+  })());
 });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
@@ -23,7 +38,8 @@ self.addEventListener('fetch', e => {
       const net = await fetch(e.request);
       if (net && net.status === 200) {
         const cp = net.clone();
-        caches.open(CACHE).then(c => c.put(e.request, cp)).catch(() => {});
+        const target = ASSETS.some(u => new URL(u, location.origin).href === e.request.url) ? ASSET : CACHE;
+        caches.open(target).then(c => c.put(e.request, cp)).catch(() => {});
         return net;
       }
     } catch (_) {}
