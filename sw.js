@@ -1,8 +1,8 @@
 // 高三16班工作台 Service Worker —— 缓存优先(秒开) + 分层缓存 + 版本更新自动重载 + 离线兜底
-const CACHE = 'g16-workbench-v1-shell-55972918';
+const CACHE = 'g16-workbench-v1-shell-72f8ee8d';
 const ASSET = 'g16-workbench-v1-assets-v1';
 const SHELL = ['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./sw.js'];
-const ASSETS = ['./data-55972918.js','./app-55972918.js','./pdf-lib.js'];
+const ASSETS = ['./data-72f8ee8d.js','./app-72f8ee8d.js','./pdf-lib.js'];
 self.addEventListener('install', e => {
   /* 壳随 BUILD 更新；pdf-lib.js(551K) 与未变资源留在 ASSET 长期缓存，跨版本零下载 */
   e.waitUntil((async () => {
