@@ -1575,7 +1575,7 @@ try{const _imp=LS("g8_data",null);if(_imp&&_imp.exams&&_imp.meta&&_imp.meta.exam
   DATA=_imp;
   for(const k in _cfg){if(_cfg[k]!==undefined)DATA.meta[k]=_cfg[k];}
 }}catch(e){}
-const BUILD="6656770b";
+const BUILD="8849bee3";
 const CLS="高三8班";                       /* 8班经 apply_class_tokens 自动改为 高三8班 */
 /* 云端后台配置（由 build_site.py 注入真实 url/anon/keys；enabled=false 或未配 url/anon 时完全回退本地逻辑，不影响现有功能） */
 const CLOUD={"enabled": false};
@@ -3116,6 +3116,14 @@ const weakIco=(w,wx)=>(w||[]).map(s=>`<span class="wb" style="background:${SCOL[
   + (wx||[]).map(s=>`<span class="wb wb-skew" style="border-color:${SCOL[s]};color:${SCOL[s]}" title="${s}：偏科（班内名次明显落后本人其他科）">${s[0]}</span>`).join("");
 const SRC={praise:"表扬",critic:"批评",hw:"作业未交",py:"辅导",manual:"手动",chat:"谈心"};
 const srcTag=s=>s?` <span class="srctag src-${s}">${SRC[s]||s}</span>`:"";
+/* 积分流水时间：新写入带 t；旧流水从 id(Date.now()+随机) 反推，保证周/月报表与单人明细可用 */
+function ptTime(e){
+  if(!e)return 0;
+  if(typeof e.t==="number"&&e.t>0)return e.t;
+  const n=Number(e.id);
+  return (Number.isFinite(n)&&n>1e11)?Math.floor(n/1e6)*1e6:0;
+}
+function ptDateStr(ms){if(!ms)return "";const d=new Date(ms),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
 const progTag=p=>p==null?"":(p>0?`<span class="tag-up">▲${p}</span>`:(p<0?`<span class="tag-down">▼${-p}</span>`:"<span style='color:#94a3b8'>–</span>"));
 
 /* ---------- 周末课表（DATA.meta.weekendTt：构建时从年级周末课表 xlsx 提取本班列） ----------
@@ -5353,7 +5361,7 @@ function hwCycleSort(){
   });
 }
 function setHWMode(m){HW_MODE=(HW_MODE===m)?"normal":m;refresh();}
-function ptPush(name,delta,source,reason,hwId){const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason,source,hwId:hwId||null});LSset("g8_pt",PT);}
+function ptPush(name,delta,source,reason,hwId){const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name,delta,reason,source,hwId:hwId||null});LSset("g8_pt",PT);}
 /* 快捷表扬/批评：点姓名旁按钮 → 输入事由 → 记入积分（关联本条作业 hwId），局部反馈不整页重建 */
 async function hwQuickPraise(id,name){
   const reason=await cfmPrompt({title:'👍 表扬 '+name,msg:'请输入事由（如：作业工整、主动帮同学讲题）',input:"作业表现优秀",ok:'记一笔'});
@@ -5464,7 +5472,7 @@ async function hwPenalty(id){
   const pen=parseInt(penStr,10);
   if(isNaN(pen))return;
   let PT=LS("g8_pt",[]).filter(e=>!(e.source==="hw"&&e.hwId===id));
-  undone.forEach(n=>PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name:n,delta:pen,reason:`${it.date} ${it.subject}作业未交`,source:"hw",hwId:id}));
+  undone.forEach(n=>PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name:n,delta:pen,reason:`${it.date} ${it.subject}作业未交`,source:"hw",hwId:id}));
   LSset("g8_pt",PT);
   it.penalty=pen;LSset("g8_hw",HW);refresh();
 }
@@ -5510,7 +5518,7 @@ function exportExcel(){
 }
 /* ---------- 各模块「只导出自己」的导出函数（替代整备式 exportExcel） ---------- */
 function exportRoll(){const names=rollRoster(),ROLL=LS("g8_roll",{});const rows=[["日期","姓名","状态"]];Object.keys(ROLL).sort().forEach(d=>{const m=ROLL[d];names.forEach(n=>{if(m[n])rows.push([d,n,ST[m[n]]?ST[m[n]].s:m[n]]);});});xlsxDownload(`点名记录_${todayStr()}.xlsx`,[{name:"点名记录",rows}]);toast("📊 点名记录已导出");}
-function exportPoints(){const names=roster(),PT=LS("g8_pt",[]);const ptRows=[["姓名","分值(+/-)","事由","来源"]];PT.forEach(e=>ptRows.push([e.name,e.delta,e.reason||"",SRC[e.source]||e.source]));const bal={};names.forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});const ptSum=[["姓名","当前积分"]];Object.entries(bal).sort((a,b)=>b[1]-a[1]).forEach(([n,v])=>ptSum.push([n,v]));xlsxDownload(`积分记录_${todayStr()}.xlsx`,[{name:"积分明细",rows:ptRows},{name:"积分汇总",rows:ptSum}]);toast("📊 积分记录已导出");}
+function exportPoints(){const names=roster(),PT=LS("g8_pt",[]);const ptRows=[["时间","姓名","分值(+/-)","事由","来源"]];PT.forEach(e=>ptRows.push([ptDateStr(ptTime(e)),e.name,e.delta,e.reason||"",SRC[e.source]||e.source]));const bal={};names.forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});const ptSum=[["姓名","当前积分"]];Object.entries(bal).sort((a,b)=>b[1]-a[1]).forEach(([n,v])=>ptSum.push([n,v]));xlsxDownload(`积分记录_${todayStr()}.xlsx`,[{name:"积分明细",rows:ptRows},{name:"积分汇总",rows:ptSum}]);toast("📊 积分记录已导出");}
 function exportChat(){const CH=LS("g8_chat",[]);const rows=[["日期","姓名","类型","内容","是否需回访"]];CH.forEach(c=>rows.push([c.date,c.name,c.type,c.text||"",c.follow?"是":""]));xlsxDownload(`谈心记录_${todayStr()}.xlsx`,[{name:"谈心记录",rows}]);toast("📊 谈心记录已导出");}function exportMemo(){const fT=t=>{if(!t)return"";const d=new Date(t),p=n=>String(n).padStart(2,"0");return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};const rows=[["时间","内容"]];LS("g8_memo",[]).forEach(m=>rows.push([fT(m.time),m.text||""]));xlsxDownload(`备忘录_${todayStr()}.xlsx`,[{name:"备忘录",rows}]);toast("📊 备忘录已导出");}
 function exportTodo(){const rows=[["内容","优先级","截止日期","状态"]];LS("g8_todo",[]).forEach(t=>rows.push([t.text||"",PRI_LBL[t.pri||'mid'],t.due||"",t.done?"已完成":"未完成"]));xlsxDownload(`待办_${todayStr()}.xlsx`,[{name:"待办",rows}]);toast("📊 待办已导出");}
 function exportRandRoll(){const arr=[...RAND_DRAWN];if(!arr.length){cfmNotice("本轮还没有抽到任何人");return;}const rows=[["序号","姓名"]];arr.forEach((n,i)=>rows.push([i+1,n]));xlsxDownload(`随机点名_本轮名单_${todayStr()}.xlsx`,[{name:"本轮已抽",rows}]);toast("📊 本轮已抽名单已导出");}
@@ -5725,6 +5733,64 @@ async function resetImported(){
 }
 
 /* ---------- 积分 ---------- */
+let PT_RANGE='week', PT_PERSON=null;
+function ptRangeStart(range){
+  const d=new Date(),p=n=>String(n).padStart(2,"0"),fmt=x=>`${x.getFullYear()}-${p(x.getMonth()+1)}-${p(x.getDate())}`;
+  if(range==='week')return fmt(new Date(d.getTime()-((d.getDay()+6)%7)*86400000));
+  if(range==='month')return fmt(new Date(d.getFullYear(),d.getMonth(),1));
+  return "";
+}
+function ptStatData(range){
+  const st=ptRangeStart(range);
+  const rows=LS("g8_pt",[]).filter(e=>{const ds=ptDateStr(ptTime(e));return !st||ds.slice(0,10)>=st;});
+  const bySrc={},byName={};let plus=0,minus=0;
+  rows.forEach(e=>{const d=+e.delta||0;if(d>=0)plus+=d;else minus+=d;const k=e.source||"manual";bySrc[k]=(bySrc[k]||0)+d;byName[e.name]=(byName[e.name]||0)+d;});
+  const srcs=Object.entries(bySrc).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const top=Object.entries(byName).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return {rows,st,plus,minus,net:plus+minus,srcs,top,people:Object.keys(byName).length};
+}
+function ptStatHTML(){
+  const S=ptStatData(PT_RANGE),max=S.srcs.length?Math.max(...S.srcs.map(x=>Math.abs(x[1]))):1;
+  const seg=[["week","本周"],["month","本月"],["all","全部"]].map(([v,l])=>
+    `<button class="rs ${PT_RANGE===v?'on':''}" style="min-height:34px;padding:5px 14px" onclick="ptStatSet('${v}')">${l}</button>`).join("");
+  let h=`<div class="card" id="ptStat"><h3>📊 积分统计</h3>
+    <div class="rec-seg">${seg}</div>
+    <div class="note" style="margin:6px 0 10px">${S.st?'统计区间：'+S.st+' 起':'统计区间：全部流水'} · 涉及 ${S.people} 人</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <span style="background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800">加分 +${S.plus}</span>
+      <span style="background:#fff3e0;color:#e65100;border:1px solid #ffcc80;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800">扣分 ${S.minus}</span>
+      <span style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800">净分 ${S.net>0?'+':''}${S.net}</span>
+    </div>`;
+  if(S.srcs.length){
+    h+=`<div style="font-size:12.5px;font-weight:800;color:#475569;margin-bottom:5px">来源分布（按绝对值）</div>`;
+    S.srcs.forEach(([k,v])=>{
+      const w=Math.max(4,Math.round(Math.abs(v)/max*100));
+      h+=`<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12.5px"><span style="min-width:66px">${esc(SRC[k]||k)}</span><div style="flex:1;height:9px;background:#f1f5f9;border-radius:99px;overflow:hidden"><div style="width:${w}%;height:100%;background:${v>=0?'#4caf50':'#ef5350'};border-radius:99px"></div></div><b style="min-width:40px;text-align:right;color:${v>=0?'var(--ok)':'var(--red)'}">${v>0?'+':''}${v}</b></div>`;
+    });
+    h+=`<div style="margin-top:10px;font-size:12.5px;font-weight:800;color:#475569">区间积分前 5</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px">`;
+    S.top.forEach(([n,v])=>{h+=`<span class="chip" style="background:#eef2ff;border-color:#c7d2fe;color:#3b4cca;cursor:pointer" onclick="ptPerson('${esc(n)}')">${esc(n)} ${v>0?'+':''}${v}</span>`;});
+    h+=`</div>`;
+  }else h+=`<div class="empty">该区间暂无积分记录</div>`;
+  return h+`</div>`;
+}
+function ptStatSet(r){PT_RANGE=r;const b=document.getElementById("ptStat");if(b)b.innerHTML=ptStatHTML();}
+function ptPersonHTML(){
+  if(!PT_PERSON)return "";
+  const PT=LS("g8_pt",[]).filter(e=>e.name===PT_PERSON).sort((a,b)=>ptTime(b)-ptTime(a));
+  const sum=PT.reduce((s,e)=>s+(+e.delta||0),0);
+  let h=`<div class="card"><h3>👤 ${esc(PT_PERSON)} · 全部积分明细</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <span style="font-size:13px;color:var(--mut)">共 ${PT.length} 条 · 累计 <b style="color:${sum>0?'var(--ok)':sum<0?'var(--red)':'var(--ink)'}">${sum>0?'+':''}${sum}</b> 分</span>
+      <button class="sel" style="min-height:34px;padding:4px 12px;cursor:pointer" onclick="ptPersonClose()">✕ 关闭</button></div>`;
+  if(!PT.length)h+=`<div class="empty">暂无积分记录</div>`;
+  PT.slice(0,60).forEach(e=>{
+    h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 2px;border-bottom:1px solid #f1f5f9;font-size:13px"><div><span style="color:var(--mut);font-size:11.5px">${esc(ptDateStr(ptTime(e)))}</span> ${srcTag(e.source)} <span style="color:var(--mut);font-size:12px">${esc(e.reason||"")}</span></div><div style="display:flex;gap:10px;align-items:center;flex:none"><b style="color:${e.delta>0?'var(--ok)':'var(--red)'}">${e.delta>0?'+':''}${e.delta}</b><span style="color:#ef5350;cursor:pointer;font-size:12px" onclick="ptDel(${e.id})">删</span></div></div>`;
+  });
+  if(PT.length>60)h+=`<div class="note">仅显示最近 60 条，完整明细请导出 Excel</div>`;
+  return h+`</div>`;
+}
+function ptPerson(n){PT_PERSON=(PT_PERSON===n)?null:n;const b=document.getElementById("ptPerson");if(b)b.innerHTML=ptPersonHTML();}
+function ptPersonClose(){PT_PERSON=null;const b=document.getElementById("ptPerson");if(b)b.innerHTML="";}
 function vPoints(){
   let PT=LS("g8_pt",[]);
   const bal={};roster().forEach(n=>bal[n]=0);PT.forEach(e=>{if(bal[e.name]!=null)bal[e.name]+=e.delta;});
@@ -5742,12 +5808,14 @@ function vPoints(){
     </div>
     <div class="note">表扬 / 作业未交自动写入积分；手动记录用于其它加减分。</div>
   </div>`;
-  h+=`<div class="card"><h3>🏅 积分排行榜</h3><div style="overflow-x:auto"><table><tr><th>#</th><th>姓名</th><th>积分</th></tr>`;
-  board.forEach(([n,v],i)=>{h+=`<tr><td>${i+1}</td><td><b>${n}</b></td><td style="font-weight:800;color:${v>0?'var(--ok)':v<0?'var(--red)':'var(--ink)'}">${v>0?'+':''}${v}</td></tr>`;});
+  h+=ptStatHTML();
+  h+=`<div class="card"><h3>🏅 积分排行榜</h3><div class="note" style="margin:4px 0 8px">点姓名查看该生全部积分流水</div><div style="overflow-x:auto"><table><tr><th>#</th><th>姓名</th><th>积分</th></tr>`;
+  board.forEach(([n,v],i)=>{h+=`<tr onclick="ptPerson('${esc(n)}')" style="cursor:pointer${PT_PERSON===n?';background:#eef2ff':''}"><td>${i+1}</td><td><b>${esc(n)}</b></td><td style="font-weight:800;color:${v>0?'var(--ok)':v<0?'var(--red)':'var(--ink)'}">${v>0?'+':''}${v}</td></tr>`;});
   h+=`</table></div></div>`;
+  h+=`<div id="ptPerson">${ptPersonHTML()}</div>`;
   h+=`<div class="card"><h3>🧾 最近记录</h3>`;
   if(!PT.length)h+=`<div class="empty">暂无积分记录</div>`;
-  PT.slice().reverse().slice(0,30).forEach(e=>{h+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid #f1f5f9"><div><b>${e.name}</b>${srcTag(e.source)} <span style="color:var(--mut);font-size:12px">${esc(e.reason||"")}</span></div><div style="display:flex;gap:10px;align-items:center"><span style="font-weight:800;color:${e.delta>0?'var(--ok)':'var(--red)'}">${e.delta>0?'+':''}${e.delta}</span><span style="color:#ef5350;cursor:pointer;font-size:12px" onclick="ptDel(${e.id})">删</span></div></div>`;});
+  PT.slice().reverse().slice(0,30).forEach(e=>{h+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid #f1f5f9"><div><b>${esc(e.name)}</b>${srcTag(e.source)} <span style="color:var(--mut);font-size:12px">${esc(e.reason||"")}</span></div><div style="display:flex;gap:10px;align-items:center"><span style="font-weight:800;color:${e.delta>0?'var(--ok)':'var(--red)'}">${e.delta>0?'+':''}${e.delta}</span><span style="color:#ef5350;cursor:pointer;font-size:12px" onclick="ptDel(${e.id})">删</span></div></div>`;});
   h+=`</div>`;
   h+=`<div class="toolbar" style="margin-top:6px"><button class="act-btn" onclick="exportPoints()"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="lb">导出Excel</span></button><label class="act-btn imp"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M5 3h14"/></svg></span><span class="lb">恢复</span><input type="file" accept="application/json" style="display:none" onchange="importBackup(this)"></label></div>`;
   return h;
@@ -5757,10 +5825,10 @@ function praiseAdd(){
   if(!name){cfmNotice("请先选择学生");return;}
   const v=parseInt(document.getElementById("ptPraise").value,10);
   if(isNaN(v)||v<=0){cfmNotice("表扬分值为正数");return;}
-  const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:v,reason:"表扬",source:"praise"});
+  const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name,delta:v,reason:"表扬",source:"praise"});
   LSset("g8_pt",PT);refresh();
 }
-function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){cfmNotice("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta,reason});LSset("g8_pt",PT);refresh();}
+function ptAdd(){const name=document.getElementById("ptName").value;const delta=parseInt(document.getElementById("ptDelta").value,10);const reason=document.getElementById("ptReason").value.trim();if(!name||isNaN(delta)||delta===0){cfmNotice("请选择学生并填写非零分值");return;}const PT=LS("g8_pt",[]);PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name,delta,reason,source:"manual"});LSset("g8_pt",PT);refresh();}
 function ptDel(id){PT_markDel(id);LSset("g8_pt",LS("g8_pt",[]).filter(e=>e.id!==id));refresh();}
 
 /* ---------- 谈心谈话记录 ---------- */
@@ -6619,8 +6687,8 @@ function todoEditBlur(id){setTimeout(()=>{const row=document.querySelector('.tod
 function todoEditCancel(id){TODO_EDIT=null;refresh();}
 
 /* ---------- 随机点名（按座区/性别/目标生筛选，可设不重复，一次抽 1~3 人） ---------- */
-let RAND_DRAWN=new Set(); let RAND_NOREP=true;
-let RAND_COND={zone:"all",sex:"all",tgt:"all",num:1};
+let RAND_DRAWN=new Set(); let RAND_NOREP=LS("g8_rand_norep",true)!==false;
+let RAND_COND=Object.assign({zone:"all",sex:"all",tgt:"all",num:1},LS("g8_rand_cond",{}));
 const RAND_ZONES=[["all","全部座区"],["left","左区 1-3列"],["center","中区 4-6列"],["right","右区 7-9列"],["front","前排 1-2排"],["mid","中排 3-5排"],["back","后排 6-7排"],["podium","讲台前座"]];
 function randPool(){
   const st=seatData(),pos={};
@@ -6643,7 +6711,7 @@ function randPool(){
     return true;
   });
 }
-function randSetCond(k,v){RAND_COND[k]=(k==="num"?Math.max(1,Math.min(3,parseInt(v,10)||1)):v);refresh();}
+function randSetCond(k,v){RAND_COND[k]=(k==="num"?Math.max(1,Math.min(3,parseInt(v,10)||1)):v);LSset("g8_rand_cond",RAND_COND);refresh();}
 function vRandomRoll(){
   const names=roster(),pool=randPool();
   const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("");
@@ -6660,7 +6728,7 @@ function vRandomRoll(){
     <div class="note" style="margin:0 0 12px">符合条件 <b style="color:var(--c1)">${pool.length}</b> 人${RAND_NOREP?' · 其中本轮未抽 '+pool.filter(n=>!RAND_DRAWN.has(n)).length+' 人':''} · 全班 ${names.length} 人</div>
     <button class="bigbtn" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;font-weight:800;font-size:18px;min-height:62px;width:100%" onclick="randDraw()">🎲 开始随机点名</button>
     <div style="margin-top:14px;display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px">
-      <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="randNoRep" ${RAND_NOREP?"checked":""} onchange="RAND_NOREP=this.checked;RAND_DRAWN.clear();refresh()" style="accent-color:var(--c1)"> 不重复（抽过的本轮不再抽）</label>
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="randNoRep" ${RAND_NOREP?"checked":""} onchange="RAND_NOREP=this.checked;LSset('g8_rand_norep',RAND_NOREP);RAND_DRAWN.clear();refresh()" style="accent-color:var(--c1)"> 不重复（抽过的本轮不再抽）</label>
     </div>
     <div style="margin-top:10px;font-size:13px;color:var(--mut)">本轮已抽 <b style="color:var(--c1)">${RAND_DRAWN.size}</b> 人次</div>
   </div>`;
@@ -6915,8 +6983,8 @@ function rdMark(name,kind){
   const oldPT=LS("g8_pt",[]);
   oldPT.filter(e=>e.hwId===key).forEach(e=>PT_markDel(e.id));  /* 旧早读流水登记删除墓碑，供对端同步撤销 */
   const PT=oldPT.filter(e=>e.hwId!==key);   /* 撤销该生当天旧早读流水 */
-  if(next==="good")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:2,reason:"早读声音响亮",source:"praise",hwId:key});
-  else if(next==="weak")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),name,delta:-2,reason:"早读声音偏小",source:"critic",hwId:key});
+  if(next==="good")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name,delta:2,reason:"早读声音响亮",source:"praise",hwId:key});
+  else if(next==="weak")PT.push({id:Date.now()+Math.floor(Math.random()*1e6),t:Date.now(),name,delta:-2,reason:"早读声音偏小",source:"critic",hwId:key});
   LSset("g8_pt",PT);
   rdPatch(name);  /* 局部更新单格，不重建座位表 DOM（保住手机横向滚动位置、消除乱动） */
   RD_publish();   /* 全量名单推到大屏/手机，秒同步 */
